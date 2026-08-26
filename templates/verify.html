@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Voter System — Verification Station</title>
+  <meta name="description" content="Secure biometric voter verification — RFID + Fingerprint" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;600;700;900&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --black:   #000000;
+      --dark:    #080808;
+      --card:    #0F0F0F;
+      --card2:   #141414;
+      --green:   #76B900;
+      --g-glow:  #9DDE00;
+      --white:   #FFFFFF;
+      --gray:    #888888;
+      --gray2:   #2A2A2A;
+      --border:  rgba(118,185,0,0.25);
+      --red:     #FF3A3A;
+      --orange:  #FFB800;
+      --glow:    0 0 30px rgba(118,185,0,0.5);
+      --glow-sm: 0 0 12px rgba(118,185,0,0.35);
+    }
+
+    html, body { height: 100%; overflow: hidden; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--black);
+      color: var(--white);
+      display: flex;
+      flex-direction: column;
+    }
+
+    #bg-canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+    .laser-h {
+      position: fixed; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(118,185,0,0.18), transparent);
+      pointer-events: none; z-index: 0;
+    }
+    .laser-h:nth-child(1) { top: 25%; animation: laser-move 10s linear infinite; }
+    .laser-h:nth-child(2) { top: 65%; animation: laser-move 14s linear infinite reverse; opacity: 0.5; }
+    @keyframes laser-move {
+      0%   { transform: scaleX(0) translateX(-50%); opacity: 0; }
+      20%  { opacity: 1; }
+      80%  { opacity: 1; }
+      100% { transform: scaleX(1); opacity: 0; }
+    }
+
+    /* ── NAVIGATION ── */
+    nav {
+      position: relative; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 40px;
+      border-bottom: 1px solid rgba(118,185,0,0.15);
+      background: rgba(0,0,0,0.92);
+      backdrop-filter: blur(20px);
+      flex-shrink: 0;
+    }
+    .nav-brand { display: flex; align-items: center; gap: 14px; text-decoration: none; }
+    .nav-logo { width: 40px; height: 40px; }
+    .nav-logo svg { width: 100%; height: 100%; }
+    .nav-system { font-family: 'Orbitron', monospace; font-size: 0.58rem; color: var(--green); letter-spacing: 3px; }
+    .nav-title-text { font-family: 'Rajdhani', sans-serif; font-size: 1.1rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+    .nav-right { display: flex; align-items: center; gap: 20px; }
+    .nav-link { font-family: 'Rajdhani', sans-serif; font-size: 0.85rem; font-weight: 600; color: var(--gray); letter-spacing: 1.5px; text-transform: uppercase; text-decoration: none; transition: color 0.2s; padding-bottom: 2px; border-bottom: 2px solid transparent; }
+    .nav-link:hover { color: var(--green); }
+    .nav-link.active { color: var(--green); border-bottom-color: var(--green); }
+    .nav-clock { font-family: 'Orbitron', monospace; font-size: 0.7rem; color: var(--green); letter-spacing: 2px; }
+    .btn-reset {
+      padding: 7px 16px; background: transparent; border: 1px solid rgba(118,185,0,0.4); color: var(--green);
+      font-family: 'Orbitron', monospace; font-size: 0.6rem; letter-spacing: 1.5px; cursor: pointer;
+      transition: all 0.2s; text-transform: uppercase; display: flex; align-items: center; gap: 6px;
+    }
+    .btn-reset:hover { background: rgba(118,185,0,0.1); box-shadow: var(--glow-sm); }
+    .btn-reset svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+    /* ── MAIN GRID ── */
+    main {
+      position: relative; z-index: 1; flex: 1;
+      display: grid; grid-template-columns: 280px 1fr 300px;
+      gap: 0; overflow: hidden;
+    }
+
+    /* ── LEFT PANEL ── */
+    .left-panel {
+      border-right: 1px solid rgba(118,185,0,0.1);
+      padding: 24px 20px; display: flex; flex-direction: column; gap: 18px;
+      background: rgba(0,0,0,0.5); overflow-y: auto;
+    }
+    .panel-title {
+      font-family: 'Orbitron', monospace; font-size: 0.58rem; color: var(--green);
+      letter-spacing: 3px; text-transform: uppercase; padding-bottom: 10px;
+      border-bottom: 1px solid rgba(118,185,0,0.15);
+    }
+    .stage-indicators { display: flex; flex-direction: column; gap: 4px; }
+    .stage-ind {
+      display: flex; align-items: center; gap: 12px; padding: 12px;
+      border-left: 2px solid transparent; background: var(--card); transition: all 0.3s;
+    }
+    .stage-ind.active  { border-left-color: var(--green); background: rgba(118,185,0,0.06); }
+    .stage-ind.done    { border-left-color: rgba(118,185,0,0.4); }
+    .stage-ind.error-state { border-left-color: var(--red); background: rgba(255,58,58,0.04); }
+    .s-icon { width: 28px; height: 28px; border: 1px solid var(--gray2); display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.3s; }
+    .s-icon svg { width: 14px; height: 14px; stroke: var(--gray); fill: none; stroke-width: 1.8; }
+    .stage-ind.active .s-icon { border-color: var(--green); box-shadow: var(--glow-sm); }
+    .stage-ind.active .s-icon svg { stroke: var(--green); }
+    .stage-ind.done .s-icon { border-color: var(--green); background: rgba(118,185,0,0.15); }
+    .stage-ind.done .s-icon svg { stroke: var(--green); }
+    .s-label { font-family: 'Rajdhani', sans-serif; font-size: 0.84rem; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--gray); }
+    .stage-ind.active .s-label { color: var(--green); }
+    .stage-ind.done  .s-label  { color: var(--white); }
+    .s-status { margin-left: auto; font-family: 'Orbitron', monospace; font-size: 0.52rem; color: var(--gray); }
+    .stage-ind.active .s-status { color: var(--green); }
+    .stage-ind.done   .s-status { color: var(--green); }
+
+    .activity-log { display: flex; flex-direction: column; gap: 3px; }
+    .log-entry { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; background: var(--card); font-size: 0.72rem; }
+    .log-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+    .log-dot.ok  { background: var(--green); }
+    .log-dot.err { background: var(--red); }
+    .log-dot.warn{ background: var(--orange); }
+    .log-text { color: var(--gray); line-height: 1.4; }
+    .log-time  { font-family: 'Orbitron', monospace; font-size: 0.52rem; color: var(--gray); margin-left: auto; flex-shrink: 0; }
+
+    .mini-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    .mini-stat  { background: var(--card); padding: 12px 14px; text-align: center; }
+    .mini-stat-num { font-family: 'Orbitron', monospace; font-size: 1.3rem; font-weight: 700; color: var(--green); display: block; }
+    .mini-stat-lbl { font-family: 'Rajdhani', sans-serif; font-size: 0.68rem; color: var(--gray); letter-spacing: 1px; text-transform: uppercase; }
+
+    /* ── CENTER STAGE ── */
+    .center-stage { display: flex; align-items: center; justify-content: center; padding: 24px; position: relative; overflow: hidden; }
+    .crosshair { position: absolute; width: 32px; height: 32px; border-color: rgba(118,185,0,0.3); border-style: solid; }
+    .crosshair.tl { top: 20px; left: 20px; border-width: 2px 0 0 2px; }
+    .crosshair.tr { top: 20px; right: 20px; border-width: 2px 2px 0 0; }
+    .crosshair.bl { bottom: 20px; left: 20px; border-width: 0 0 2px 2px; }
+    .crosshair.br { bottom: 20px; right: 20px; border-width: 0 2px 2px 0; }
+
+    .stage { display: none; flex-direction: column; align-items: center; text-align: center; max-width: 540px; width: 100%; animation: stage-in 0.45s cubic-bezier(0.34,1.56,0.64,1) forwards; }
+    .stage.active { display: flex; }
+    @keyframes stage-in {
+      from { opacity: 0; transform: translateY(20px) scale(0.97); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* ── WAITING: CARD SCAN ── */
+    .card-scanner-wrap { position: relative; width: 280px; height: 290px; margin-bottom: 18px; perspective: 920px; }
+    .es-scene { position: absolute; inset: 0; transform-style: preserve-3d; }
+    .es-pad { position: absolute; left: 50%; bottom: 8px; width: 200px; height: 200px; margin-left: -100px; transform: rotateX(74deg); transform-style: preserve-3d; }
+    .es-pad-plate {
+      position: absolute; inset: 18px; border-radius: 50%;
+      background: radial-gradient(circle at 50% 50%, rgba(118,185,0,0.22) 0%, rgba(118,185,0,0.05) 38%, rgba(0,0,0,0.85) 72%);
+      border: 1px solid rgba(118,185,0,0.45);
+      box-shadow: 0 0 28px rgba(118,185,0,0.25), inset 0 0 24px rgba(118,185,0,0.12);
+    }
+    .es-pad-core { position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: radial-gradient(circle, #9DDE00 0%, #76B900 45%, transparent 70%); box-shadow: 0 0 18px #76B900, 0 0 40px rgba(118,185,0,0.55); animation: es-core 1.6s ease-in-out infinite; }
+    @keyframes es-core { 0%,100% { transform: scale(0.85); opacity: 0.75; } 50% { transform: scale(1.15); opacity: 1; } }
+    .es-orbit { position: absolute; inset: 0; border-radius: 50%; border: 1px dashed rgba(118,185,0,0.35); animation: es-spin 10s linear infinite; }
+    .es-orbit.o2 { inset: 16px; animation-duration: 7s; animation-direction: reverse; border-style: dotted; opacity: 0.7; }
+    .es-orbit.o3 { inset: 34px; animation-duration: 4.5s; border-color: rgba(157,222,0,0.45); }
+    @keyframes es-spin { to { transform: rotate(360deg); } }
+    .es-radar { position: absolute; inset: 22px; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0deg, rgba(118,185,0,0.35) 38deg, transparent 70deg); animation: es-spin 2.8s linear infinite; opacity: 0.85; }
+    .es-field-ring { position: absolute; left: 50%; bottom: 42px; width: 40px; height: 40px; margin-left: -20px; border-radius: 50%; border: 1px solid rgba(118,185,0,0.7); animation: es-field 2.4s ease-out infinite; pointer-events: none; }
+    .es-field-ring:nth-child(1) { animation-delay: 0s; }
+    .es-field-ring:nth-child(2) { animation-delay: 0.8s; }
+    .es-field-ring:nth-child(3) { animation-delay: 1.6s; }
+    @keyframes es-field { 0% { transform: scale(0.4); opacity: 0.9; } 100% { transform: scale(4.2); opacity: 0; } }
+    .es-card-rig { position: absolute; left: 50%; top: 10px; width: 168px; height: 108px; margin-left: -84px; transform-style: preserve-3d; animation: es-present 4.4s cubic-bezier(0.45, 0.08, 0.22, 1) infinite; z-index: 3; }
+    @keyframes es-present {
+      0%, 10% { transform: translateY(0) rotateX(12deg) rotateZ(-10deg) rotateY(-18deg); }
+      36%, 64% { transform: translateY(72px) rotateX(28deg) rotateZ(0deg) rotateY(0deg) scale(0.94); }
+      100% { transform: translateY(0) rotateX(12deg) rotateZ(-10deg) rotateY(-18deg); }
+    }
+    .es-card { position: relative; width: 168px; height: 108px; border-radius: 10px; background: linear-gradient(145deg, #161616 0%, #0A0A0A 55%, #121812 100%); border: 1.5px solid #76B900; box-shadow: 0 18px 40px rgba(0,0,0,0.55), 0 0 22px rgba(118,185,0,0.25), inset 0 0 24px rgba(118,185,0,0.06); overflow: hidden; animation: es-card-glow 4.4s ease-in-out infinite; }
+    @keyframes es-card-glow {
+      0%, 28%, 100% { box-shadow: 0 18px 40px rgba(0,0,0,0.55), 0 0 18px rgba(118,185,0,0.2); }
+      44%, 62% { box-shadow: 0 8px 24px rgba(0,0,0,0.4), 0 0 36px rgba(118,185,0,0.65), 0 0 70px rgba(157,222,0,0.25); }
+    }
+    .es-stripe { position: absolute; top: 14px; left: 0; right: 0; height: 16px; background: linear-gradient(90deg, #1a2a08, #76B900 40%, #9DDE00 50%, #76B900 60%, #1a2a08); opacity: 0.35; }
+    .es-chip { position: absolute; top: 40px; left: 12px; width: 28px; height: 22px; border-radius: 3px; background: linear-gradient(135deg, #c6f26a, #76B900 40%, #3d6200); border: 1px solid rgba(157,222,0,0.8); overflow: hidden; animation: es-chip 4.4s ease-in-out infinite; }
+    .es-photo { position: absolute; top: 40px; right: 12px; width: 28px; height: 34px; border: 1px solid rgba(118,185,0,0.4); border-radius: 2px; background: repeating-linear-gradient(-45deg, rgba(118,185,0,0.08) 0 4px, transparent 4px 8px); }
+    .es-lines { position: absolute; top: 44px; left: 48px; display: flex; flex-direction: column; gap: 5px; }
+    .es-lines span { display: block; height: 3px; border-radius: 2px; background: rgba(118,185,0,0.35); }
+    .es-lines span:nth-child(1) { width: 64px; }
+    .es-lines span:nth-child(2) { width: 48px; opacity: 0.55; }
+    .es-lines span:nth-child(3) { width: 56px; opacity: 0.3; }
+    .es-brand { position: absolute; bottom: 8px; left: 12px; font-family: 'Orbitron', monospace; font-size: 0.38rem; letter-spacing: 1.6px; color: rgba(118,185,0,0.85); }
+    .es-scanline { position: absolute; left: -4%; right: -4%; height: 2px; background: linear-gradient(90deg, transparent, #9DDE00, #fff, #9DDE00, transparent); box-shadow: 0 0 10px #76B900, 0 0 22px rgba(157,222,0,0.7); opacity: 0; animation: es-scanline 4.4s ease-in-out infinite; z-index: 4; }
+    @keyframes es-scanline { 0%, 36% { top: 6%; opacity: 0; } 40% { opacity: 1; } 62% { top: 92%; opacity: 1; } 66%, 100% { top: 92%; opacity: 0; } }
+    .es-hud { position: absolute; left: 0; right: 0; bottom: -2px; text-align: center; font-family: 'Orbitron', monospace; font-size: 0.55rem; letter-spacing: 2.4px; color: var(--green); text-transform: uppercase; animation: es-hud 1.8s steps(2, end) infinite; }
+    @keyframes es-hud { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+
+    /* ── CARD MATCHED / VERIFIED ── */
+    .burst-wrap { position: relative; width: 160px; height: 160px; margin-bottom: 28px; }
+    .burst-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--green); animation: burst-out 1s ease-out forwards; }
+    .burst-ring:nth-child(2) { animation-delay: 0.15s; }
+    .burst-ring:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes burst-out { from { transform: scale(0.5); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+    .burst-check { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+    .check-circle { width: 100px; height: 100px; border-radius: 50%; background: rgba(118,185,0,0.1); border: 2px solid var(--green); display: flex; align-items: center; justify-content: center; box-shadow: var(--glow); animation: check-pop 0.5s cubic-bezier(0.34,1.56,0.64,1); }
+    .check-circle svg { width: 48px; height: 48px; stroke: var(--green); fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .check-circle.warn { background: rgba(255,184,0,0.1); border-color: var(--orange); box-shadow: 0 0 30px rgba(255,184,0,0.5); }
+    .check-circle.warn svg { stroke: var(--orange); }
+    .check-circle.err { background: rgba(255,58,58,0.1); border-color: var(--red); box-shadow: 0 0 30px rgba(255,58,58,0.5); }
+    .check-circle.err svg { stroke: var(--red); }
+    @keyframes check-pop { from { transform: scale(0); } to { transform: scale(1); } }
+
+    /* ── BIOMETRIC FINGERPRINT SCAN ── */
+    .ridgelock { position: relative; width: 260px; height: 290px; margin-bottom: 18px; }
+    .rl-ring { position: absolute; left: 50%; top: 50%; border-radius: 50%; border: 1px dashed rgba(118,185,0,0.32); transform: translate(-50%, -54%); pointer-events: none; }
+    .rl-ring.r1 { width: 236px; height: 236px; animation: rl-spin 16s linear infinite; }
+    .rl-ring.r2 { width: 208px; height: 208px; border-style: dotted; animation: rl-spin 11s linear infinite reverse; opacity: 0.7; }
+    @keyframes rl-spin { to { transform: translate(-50%, -54%) rotate(360deg); } }
+    .rl-sensor { position: absolute; left: 50%; top: 18px; width: 148px; height: 188px; margin-left: -74px; border-radius: 74px; z-index: 2; background: radial-gradient(ellipse at 50% 40%, rgba(118,185,0,0.16), rgba(0,0,0,0.55) 62%); border: 1.5px solid rgba(118,185,0,0.55); box-shadow: 0 0 28px rgba(118,185,0,0.22), inset 0 0 30px rgba(118,185,0,0.08); overflow: hidden; animation: rl-sensor-glow 4.8s ease-in-out infinite; }
+    @keyframes rl-sensor-glow { 0%, 18%, 100% { box-shadow: 0 0 18px rgba(118,185,0,0.18), inset 0 0 24px rgba(118,185,0,0.06); } 40%, 70% { box-shadow: 0 0 40px rgba(118,185,0,0.55), 0 0 70px rgba(157,222,0,0.18), inset 0 0 36px rgba(118,185,0,0.16); } }
+    .rl-hud { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-family: 'Orbitron', monospace; font-size: 0.55rem; letter-spacing: 2.4px; color: var(--green); text-transform: uppercase; animation: rl-hud 1.8s steps(2, end) infinite; }
+    @keyframes rl-hud { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+
+    /* ── VOTER DETAILS PROFILE & BALLOT ── */
+    .result-container { width: 100%; max-width: 540px; background: var(--card); border: 1px solid var(--border); border-top: 2px solid var(--green); position: relative; overflow: hidden; animation: result-slide 0.6s cubic-bezier(0.34,1.56,0.64,1); }
+    @keyframes result-slide { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+    .result-corner-br { position: absolute; bottom: 0; right: 0; width: 20px; height: 20px; border-bottom: 2px solid var(--green); border-right: 2px solid var(--green); }
+    .result-scan-line { position: absolute; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(118,185,0,0.3), transparent); animation: result-scan-anim 3s linear infinite; }
+    @keyframes result-scan-anim { 0% { top: 0; } 100% { top: 100%; } }
+    .result-header { padding: 20px 24px; border-bottom: 1px solid rgba(118,185,0,0.1); display: flex; align-items: center; gap: 16px; text-align: left; }
+    .result-avatar { width: 52px; height: 52px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; background: rgba(118,185,0,0.05); flex-shrink: 0; }
+    .result-avatar svg { width: 28px; height: 28px; stroke: var(--green); fill: none; stroke-width: 1.8; }
+    .result-badge { font-family: 'Orbitron', monospace; font-size: 0.55rem; color: var(--green); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 4px; }
+    .result-name { font-family: 'Rajdhani', sans-serif; font-size: 1.45rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
+    .result-uid { font-family: 'Orbitron', monospace; font-size: 0.6rem; color: var(--gray); margin-top: 2px; }
+    .result-body { padding: 16px 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; text-align: left; }
+    .r-field { padding: 12px 14px; background: var(--card2); border-left: 2px solid transparent; transition: border-color 0.3s; }
+    .r-field:hover { border-left-color: rgba(118,185,0,0.3); }
+    .r-field.full { grid-column: 1 / -1; }
+    .r-label { font-family: 'Orbitron', monospace; font-size: 0.52rem; color: var(--gray); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 4px; }
+    .r-value { font-family: 'Rajdhani', sans-serif; font-size: 0.95rem; font-weight: 600; letter-spacing: 0.5px; }
+    .vote-status-badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; font-family: 'Orbitron', monospace; font-size: 0.6rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; border: 1px solid; }
+    .vote-status-badge.new   { background: rgba(118,185,0,0.1); border-color: var(--green); color: var(--green); box-shadow: var(--glow-sm); }
+    .vote-status-badge.voted { background: rgba(255,58,58,0.1); border-color: var(--red); color: var(--red); }
+
+    /* ── EVM BALLOT UNIT BOX ── */
+    .hw-vote-box {
+      grid-column: 1 / -1; padding: 16px 18px;
+      background: rgba(118,185,0,0.04); border: 1px solid rgba(118,185,0,0.25);
+      border-left: 3px solid var(--green); display: none; flex-direction: column; gap: 12px;
+      animation: hw-box-in 0.5s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    @keyframes hw-box-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .hw-vote-header { display: flex; align-items: center; gap: 10px; }
+    .hw-vote-icon { width: 32px; height: 32px; border: 1px solid var(--green); display: flex; align-items: center; justify-content: center; background: rgba(118,185,0,0.08); flex-shrink: 0; }
+    .hw-vote-icon svg { width: 16px; height: 16px; stroke: var(--green); fill: none; stroke-width: 2; }
+    .hw-vote-title { font-family: 'Orbitron', monospace; font-size: 0.62rem; color: var(--green); letter-spacing: 2px; text-transform: uppercase; }
+    .hw-vote-sub { font-size: 0.74rem; color: var(--gray); line-height: 1.4; font-family: 'Rajdhani', sans-serif; }
+    .hw-party-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .hw-party-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; background: var(--card2); border: 1px solid var(--gray2); border-radius: 2px; transition: border-color 0.2s, background 0.2s, transform 0.15s; cursor: pointer; }
+    .hw-party-btn:hover { border-color: var(--green); background: rgba(118,185,0,0.1); transform: translateY(-2px); box-shadow: var(--glow-sm); }
+    .hw-party-btn:active { transform: translateY(0); }
+    .hw-btn-num { font-family: 'Orbitron', monospace; font-size: 0.75rem; font-weight: 700; color: var(--green); width: 22px; height: 22px; border: 1px solid rgba(118,185,0,0.4); border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+    .hw-btn-party { font-family: 'Rajdhani', sans-serif; font-size: 0.75rem; font-weight: 700; color: var(--white); text-align: center; letter-spacing: 0.5px; }
+    .hw-btn-cand { font-size: 0.6rem; color: var(--gray); text-align: center; line-height: 1.3; }
+    .hw-already-voted { grid-column: 1 / -1; padding: 14px 16px; background: rgba(255,58,58,0.06); border: 1px solid rgba(255,58,58,0.25); border-left: 3px solid var(--red); font-family: 'Orbitron', monospace; font-size: 0.6rem; color: var(--red); letter-spacing: 1.5px; text-transform: uppercase; display: none; }
+
+    .result-footer { padding: 12px 24px; border-top: 1px solid rgba(118,185,0,0.1); display: flex; align-items: center; justify-content: space-between; background: rgba(118,185,0,0.02); }
+    .r-footer-tag { font-family: 'Orbitron', monospace; font-size: 0.52rem; color: var(--gray); letter-spacing: 1.5px; }
+
+    /* ── STAGE TEXT ── */
+    .stag-tag { font-family: 'Orbitron', monospace; font-size: 0.6rem; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 10px; }
+    .stag-title { font-family: 'Rajdhani', sans-serif; font-size: clamp(1.6rem, 3vw, 2.4rem); font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 10px; }
+    .stag-desc { font-size: 0.84rem; color: var(--gray); line-height: 1.7; max-width: 360px; font-weight: 300; }
+
+    .warn-card { margin-top: 20px; padding: 20px 24px; background: var(--card); border: 1px solid rgba(255,184,0,0.3); border-left: 3px solid var(--orange); text-align: left; width: 100%; }
+    .warn-card.danger { border-color: rgba(255,58,58,0.3); border-left-color: var(--red); }
+    .warn-label { font-family: 'Orbitron', monospace; font-size: 0.55rem; color: var(--orange); letter-spacing: 2px; margin-bottom: 8px; }
+    .warn-label.red { color: var(--red); }
+    .warn-msg { font-size: 0.84rem; color: var(--gray); line-height: 1.5; }
+    .warn-owner { font-family: 'Rajdhani', sans-serif; font-size: 1rem; font-weight: 700; color: var(--orange); margin-top: 8px; }
+    .warn-uid { font-family: 'Orbitron', monospace; font-size: 0.65rem; color: var(--red); margin-top: 6px; letter-spacing: 2px; }
+
+    /* ── RIGHT PANEL ── */
+    .right-panel { border-left: 1px solid rgba(118,185,0,0.1); padding: 24px 20px; display: flex; flex-direction: column; gap: 18px; background: rgba(0,0,0,0.5); overflow-y: auto; }
+    .booth-card { background: var(--card); border: 1px solid rgba(118,185,0,0.12); border-top: 2px solid var(--green); padding: 16px; }
+    .booth-id { font-family: 'Orbitron', monospace; font-size: 1.4rem; font-weight: 700; color: var(--green); text-shadow: var(--glow-sm); }
+    .booth-label { font-family: 'Orbitron', monospace; font-size: 0.55rem; color: var(--gray); letter-spacing: 2px; margin-top: 2px; }
+    .booth-info { margin-top: 12px; font-size: 0.76rem; color: var(--gray); line-height: 1.6; }
+    .booth-info strong { color: var(--white); font-weight: 500; }
+
+    .security-card { background: var(--card); border: 1px solid rgba(118,185,0,0.1); padding: 14px; }
+    .sec-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--card2); font-size: 0.75rem; }
+    .sec-row:last-child { border-bottom: none; }
+    .sec-name { font-family: 'Rajdhani', sans-serif; font-size: 0.82rem; font-weight: 600; color: var(--gray); }
+    .sec-val { font-family: 'Orbitron', monospace; font-size: 0.55rem; color: var(--green); letter-spacing: 1px; }
+
+    .history-list { display: flex; flex-direction: column; gap: 3px; }
+    .hist-item { padding: 10px 12px; background: var(--card); border-left: 2px solid var(--gray2); font-size: 0.72rem; }
+    .hist-item.ok   { border-left-color: var(--green); }
+    .hist-item.fail { border-left-color: var(--red); }
+    .hist-item.warn { border-left-color: var(--orange); }
+    .hist-name { font-family: 'Rajdhani', sans-serif; font-size: 0.84rem; font-weight: 600; text-transform: uppercase; }
+    .hist-info { color: var(--gray); margin-top: 2px; }
+    .hist-time { font-family: 'Orbitron', monospace; font-size: 0.52rem; color: var(--gray); margin-top: 3px; }
+
+    /* ── FOOTER ── */
+    footer { position: relative; z-index: 10; padding: 10px 40px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgba(118,185,0,0.12); background: rgba(0,0,0,0.92); flex-shrink: 0; }
+    .footer-left { font-family: 'Orbitron', monospace; font-size: 0.55rem; color: var(--gray); letter-spacing: 1.5px; }
+    .poll-row { display: flex; align-items: center; gap: 8px; font-family: 'Orbitron', monospace; font-size: 0.55rem; color: var(--green); letter-spacing: 1px; }
+    .poll-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); animation: pulse-green 1s ease-in-out infinite; box-shadow: 0 0 4px var(--green); }
+    @keyframes pulse-green { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.8); } }
+  </style>
+</head>
+<body>
+
+  <canvas id="bg-canvas"></canvas>
+  <div class="laser-h"></div>
+  <div class="laser-h"></div>
+
+  <!-- NAV -->
+  <nav>
+    <a class="nav-brand" href="/">
+      <div class="nav-logo">
+        <svg viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="22,2 40,12 40,32 22,42 4,32 4,12" fill="none" stroke="#76B900" stroke-width="1.5"/>
+          <polygon points="22,8 36,15 36,29 22,36 8,29 8,15" fill="none" stroke="#76B900" stroke-width="0.5" opacity="0.4"/>
+          <text x="22" y="27" text-anchor="middle" font-family="Orbitron" font-size="11" font-weight="700" fill="#76B900">SVS</text>
+        </svg>
+      </div>
+      <div>
+        <div class="nav-system">Smart Voter System</div>
+        <div class="nav-title-text">Verification Terminal</div>
+      </div>
+    </a>
+    <div class="nav-right">
+      <div class="nav-clock" id="nav-clock">00:00:00</div>
+      <a class="nav-link" href="/">Register</a>
+      <a class="nav-link active" href="/verify">Verify</a>
+      <a class="nav-link" href="/results">Live Results</a>
+      <button class="btn-reset" onclick="resetStation()">
+        <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        NEXT VOTER
+      </button>
+    </div>
+  </nav>
+
+  <!-- MAIN GRID -->
+  <main>
+
+    <!-- LEFT PANEL -->
+    <div class="left-panel">
+      <div class="panel-title">// Verification Steps</div>
+
+      <div class="stage-indicators">
+        <div class="stage-ind" id="ind-1">
+          <div class="s-icon">
+            <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          </div>
+          <div>
+            <div class="s-label">Voter ID Card</div>
+            <div class="s-status" id="ind-1-status">WAITING</div>
+          </div>
+        </div>
+        <div class="stage-ind" id="ind-2">
+          <div class="s-icon">
+            <svg viewBox="0 0 24 24"><path d="M12 2C9.243 2 7 4.243 7 7v3M12 2c2.757 0 5 2.243 5 5v3M7 10c0 4.411 2.239 7 5 7s5-2.589 5-7M9 10c0 2.21.895 4 2 4"/></svg>
+          </div>
+          <div>
+            <div class="s-label">Biometric Verification</div>
+            <div class="s-status" id="ind-2-status">PENDING</div>
+          </div>
+        </div>
+        <div class="stage-ind" id="ind-3">
+          <div class="s-icon">
+            <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </div>
+          <div>
+            <div class="s-label">Voter Identity & Ballot</div>
+            <div class="s-status" id="ind-3-status">LOCKED</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-title">// Verification Log</div>
+      <div class="activity-log" id="activity-log">
+        <div class="log-entry">
+          <div class="log-dot ok"></div>
+          <div class="log-text">Terminal ready for voters</div>
+          <div class="log-time" id="init-time">--:--</div>
+        </div>
+      </div>
+
+      <div class="panel-title">// Voter Registry Stats</div>
+      <div class="mini-stats">
+        <div class="mini-stat">
+          <span class="mini-stat-num" id="ms-total">00</span>
+          <span class="mini-stat-lbl">Enrolled</span>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-stat-num" id="ms-voted">00</span>
+          <span class="mini-stat-lbl">Votes Cast</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER STAGE -->
+    <div class="center-stage">
+      <div class="crosshair tl"></div>
+      <div class="crosshair tr"></div>
+      <div class="crosshair bl"></div>
+      <div class="crosshair br"></div>
+
+      <!-- STEP 1: WAITING FOR CARD SCAN -->
+      <div class="stage active" id="stage-waiting">
+        <div class="card-scanner-wrap">
+          <div class="es-scene">
+            <div class="es-pad">
+              <div class="es-pad-plate">
+                <div class="es-orbit"></div>
+                <div class="es-orbit o2"></div>
+                <div class="es-orbit o3"></div>
+                <div class="es-radar"></div>
+                <div class="es-pad-core"></div>
+              </div>
+              <div class="es-field-ring"></div>
+              <div class="es-field-ring"></div>
+              <div class="es-field-ring"></div>
+            </div>
+            <div class="es-card-rig">
+              <div class="es-card">
+                <div class="es-stripe"></div>
+                <div class="es-chip"></div>
+                <div class="es-photo"></div>
+                <div class="es-lines"><span></span><span></span><span></span></div>
+                <div class="es-brand">ELECTOR · ID</div>
+                <div class="es-scanline"></div>
+              </div>
+            </div>
+          </div>
+          <div class="es-hud">Awaiting Voter Card…</div>
+        </div>
+        <div class="stag-tag" style="color:var(--green)">// Step 01 — Standby</div>
+        <div class="stag-title">Scan Voter<br/>ID Card</div>
+        <div class="stag-desc">Please place your RFID Voter ID card on the terminal scanner to begin identification.</div>
+      </div>
+
+      <!-- STEP 1 COMPLETE: CARD MATCHED -->
+      <div class="stage" id="stage-card-matched">
+        <div class="burst-wrap">
+          <div class="burst-ring"></div><div class="burst-ring"></div><div class="burst-ring"></div>
+          <div class="burst-check">
+            <div class="check-circle">
+              <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="stag-tag" style="color:var(--green)">// Step 01 — Card Verified</div>
+        <div class="stag-title">Card Scanned<br/>& Verified</div>
+        <div class="stag-desc" id="card-match-desc">Card verified. Please place your registered finger on the biometric sensor.</div>
+      </div>
+
+      <!-- STEP 2: BIOMETRIC SCANNING -->
+      <div class="stage" id="stage-fp-scan">
+        <div class="ridgelock">
+          <div class="rl-ring r1"></div>
+          <div class="rl-ring r2"></div>
+          <div class="rl-sensor">
+            <svg class="rl-print" viewBox="0 0 100 130" fill="none">
+              <path class="rl-ridge" d="M50,10 Q70,10 80,28 Q90,46 88,65 Q86,84 74,95 Q62,106 50,108"/>
+              <path class="rl-ridge" d="M50,18 Q66,18 75,33 Q84,48 82,65 Q80,80 70,90 Q60,100 50,102"/>
+              <path class="rl-ridge" d="M50,26 Q62,26 70,38 Q78,50 76,65 Q74,78 66,87 Q58,96 50,97"/>
+              <path class="rl-ridge" d="M50,34 Q60,34 66,44 Q72,54 70,65 Q68,76 62,83 Q56,90 50,91"/>
+              <path class="rl-ridge" d="M50,10 Q30,10 20,28 Q10,46 12,65 Q14,84 26,95 Q38,106 50,108"/>
+              <path class="rl-ridge" d="M50,18 Q34,18 25,33 Q16,48 18,65 Q20,80 30,90 Q40,100 50,102"/>
+              <path class="rl-ridge" d="M50,26 Q38,26 30,38 Q22,50 24,65 Q26,78 34,87 Q42,96 50,97"/>
+              <path class="rl-ridge" d="M50,34 Q40,34 34,44 Q28,54 30,65 Q32,76 38,83 Q44,90 50,91"/>
+              <path class="rl-ridge" d="M50,42 Q44,42 40,50 Q36,58 38,65 Q40,74 44,79 Q47,84 50,85"/>
+              <path class="rl-ridge" d="M50,42 Q56,42 60,50 Q64,58 62,65 Q60,74 56,79 Q53,84 50,85"/>
+              <path class="rl-ridge" d="M50,50 Q47,50 44,56 Q41,62 43,66 Q45,72 50,75"/>
+              <path class="rl-ridge" d="M50,50 Q53,50 56,56 Q59,62 57,66 Q55,72 50,75"/>
+            </svg>
+            <div class="rl-minutiae">
+              <div class="rl-minutia"></div><div class="rl-minutia"></div>
+              <div class="rl-minutia"></div><div class="rl-minutia"></div>
+              <div class="rl-minutia"></div><div class="rl-minutia"></div>
+              <div class="rl-minutia"></div>
+            </div>
+          </div>
+          <div class="rl-hud">Authenticating Fingerprint…</div>
+        </div>
+        <div class="stag-tag" style="color:var(--green)">// Step 02 — Biometric Scan</div>
+        <div class="stag-title">Place Your<br/>Finger</div>
+        <div class="stag-desc">Scan your registered finger on the biometric sensor to verify your identity.</div>
+      </div>
+
+      <!-- FINGERPRINT WARNING / MISMATCH -->
+      <div class="stage" id="stage-fp-warning">
+        <div class="burst-wrap">
+          <div class="burst-check">
+            <div class="check-circle warn">
+              <svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="stag-tag" style="color:var(--orange)">// Step 02 — Warning</div>
+        <div class="stag-title" style="color:var(--orange)">Biometric<br/>Mismatch</div>
+        <div class="warn-card">
+          <div class="warn-label">// Biometric Mismatch Detected</div>
+          <div class="warn-msg">The scanned fingerprint does not match the registered voter profile for this card.</div>
+          <div class="warn-owner">Registered Owner: <span id="fp-warn-owner">—</span></div>
+        </div>
+      </div>
+
+      <!-- CARD UNREGISTERED ERROR -->
+      <div class="stage" id="stage-card-mismatch">
+        <div class="burst-wrap">
+          <div class="burst-check">
+            <div class="check-circle err">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="stag-tag" style="color:var(--red)">// Step 01 — Rejected</div>
+        <div class="stag-title" style="color:var(--red)">Unregistered<br/>Card</div>
+        <div class="warn-card danger">
+          <div class="warn-label red">// Unregistered Card Detected</div>
+          <div class="warn-msg">This card is not registered in the electoral registry. Please contact the presiding election officer.</div>
+          <div class="warn-uid">UID: <span id="mismatch-uid">—</span></div>
+        </div>
+      </div>
+
+      <!-- FINAL DETAILS: IDENTITY & BIOMETRIC VERIFIED -->
+      <div class="stage" id="stage-success">
+        <div class="result-container">
+          <div class="result-corner-br"></div>
+          <div class="result-scan-line"></div>
+
+          <div class="result-header">
+            <div class="result-avatar">
+              <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </div>
+            <div>
+              <div class="result-badge">// Identity Authenticated — Ballot Unlocked</div>
+              <div class="result-name" id="r-name">—</div>
+              <div class="result-uid">UID: <span id="r-uid">—</span></div>
+            </div>
+          </div>
+
+          <div class="result-body">
+            <div class="r-field">
+              <div class="r-label">Voter ID</div>
+              <div class="r-value" id="r-voter-id">—</div>
+            </div>
+            <div class="r-field">
+              <div class="r-label">Date of Birth</div>
+              <div class="r-value" id="r-dob">—</div>
+            </div>
+            <div class="r-field full">
+              <div class="r-label">Registered Address</div>
+              <div class="r-value" id="r-address">—</div>
+            </div>
+            <div class="r-field">
+              <div class="r-label">Biometric Slot</div>
+              <div class="r-value" id="r-fp">—</div>
+            </div>
+            <div class="r-field">
+              <div class="r-label">Ballot Status</div>
+              <div class="r-value" id="r-vote">—</div>
+            </div>
+
+            <!-- Official EVM Ballot Panel -->
+            <div class="hw-vote-box" id="hw-vote-box">
+              <div class="hw-vote-header">
+                <div class="hw-vote-icon">
+                  <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="1"/><path d="M8 21h8M12 17v4"/></svg>
+                </div>
+                <div>
+                  <div class="hw-vote-title">Official EVM Ballot Unit</div>
+                  <div class="hw-vote-sub">Identity confirmed. Please press your chosen candidate button on the EVM unit.</div>
+                </div>
+              </div>
+              <div class="hw-party-grid">
+                <div class="hw-party-btn" onclick="castWebVote(1)">
+                  <div class="hw-btn-num">1</div>
+                  <div class="hw-btn-party">DMK</div>
+                  <div class="hw-btn-cand">M. K. Stalin</div>
+                </div>
+                <div class="hw-party-btn" onclick="castWebVote(2)">
+                  <div class="hw-btn-num">2</div>
+                  <div class="hw-btn-party">AIADMK</div>
+                  <div class="hw-btn-cand">Edappadi K. P.</div>
+                </div>
+                <div class="hw-party-btn" onclick="castWebVote(3)">
+                  <div class="hw-btn-num">3</div>
+                  <div class="hw-btn-party">TVK</div>
+                  <div class="hw-btn-cand">Thalapathy Vijay</div>
+                </div>
+                <div class="hw-party-btn" onclick="castWebVote(4)">
+                  <div class="hw-btn-num">4</div>
+                  <div class="hw-btn-party">BJP</div>
+                  <div class="hw-btn-cand">K. Annamalai</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Already Voted Banner -->
+            <div class="hw-already-voted" id="hw-already-voted">⚠ This voter has already cast their ballot — Duplicate vote blocked</div>
+          </div>
+
+          <div class="result-footer">
+            <span class="r-footer-tag">ELECTION COMMISSION OF INDIA · OFFICIAL BALLOT</span>
+            <span class="r-footer-tag" id="r-time">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- VOTE CAST SUCCESS STAGE -->
+      <div class="stage" id="stage-vote-success">
+        <div class="burst-wrap">
+          <div class="burst-ring"></div><div class="burst-ring"></div><div class="burst-ring"></div>
+          <div class="burst-check">
+            <div class="check-circle" style="box-shadow: 0 0 40px rgba(118,185,0,0.7); background: rgba(118,185,0,0.18);">
+              <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="stag-tag" style="color:var(--green)">// Ballot Cast Confirmed</div>
+        <div class="stag-title" style="color:var(--green)">Vote Recorded<br/>Successfully!</div>
+        <div class="stag-desc" id="vote-success-desc" style="color:var(--white); font-size:0.95rem; font-weight:500;">Your vote has been securely recorded in the official election database.</div>
+        <div style="margin-top:16px; font-family:'Orbitron',monospace; font-size:0.6rem; color:var(--gray); letter-spacing:2px; text-transform:uppercase;">Next voter ready in 4s…</div>
+      </div>
+
+    </div><!-- end center-stage -->
+
+    <!-- RIGHT PANEL -->
+    <div class="right-panel">
+      <div class="panel-title">// Polling Station Details</div>
+      <div class="booth-card">
+        <div class="booth-id">BOOTH #07</div>
+        <div class="booth-label">Parliamentary General Election 2026</div>
+        <div class="booth-info" style="margin-top:10px;">
+          <strong>District:</strong> Chennai North<br/>
+          <strong>Ward:</strong> Ward 12 — Anna Nagar<br/>
+          <strong>Presiding Officer:</strong> In-Charge<br/>
+          <strong>Date:</strong> <span id="booth-date">—</span>
+        </div>
+      </div>
+
+      <div class="panel-title">// Security & Integrity</div>
+      <div class="security-card">
+        <div class="sec-row">
+          <span class="sec-name">Voter Authentication</span>
+          <span class="sec-val">● ACTIVE</span>
+        </div>
+        <div class="sec-row">
+          <span class="sec-name">EVM Ballot Terminal</span>
+          <span class="sec-val">● READY</span>
+        </div>
+        <div class="sec-row">
+          <span class="sec-name">Audit Encryption</span>
+          <span class="sec-val">● 256-BIT</span>
+        </div>
+        <div class="sec-row">
+          <span class="sec-name">Duplicate Prevention</span>
+          <span class="sec-val">● ENABLED</span>
+        </div>
+      </div>
+
+      <div class="panel-title">// Recent Verifications</div>
+      <div class="history-list" id="history-list">
+        <div class="hist-item">
+          <div class="hist-name" style="color:var(--gray);">No verifications in current session</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="footer-left">ELECTION COMMISSION OF INDIA · SECURE SMART VOTER SYSTEM</div>
+    <div class="poll-row">
+      <div class="poll-dot"></div>
+      <span id="poll-status">SYSTEM ONLINE</span>
+    </div>
+  </footer>
+
+  <script>
+    /* ── CANVAS CIRCUIT BACKGROUND ── */
+    (function() {
+      const canvas = document.getElementById('bg-canvas');
+      const ctx    = canvas.getContext('2d');
+      let W, H, nodes = [], traces = [];
+      function resize() {
+        W = canvas.width  = window.innerWidth;
+        H = canvas.height = window.innerHeight;
+        buildCircuit();
+      }
+      function buildCircuit() {
+        nodes = []; traces = [];
+        const COLS = 18, ROWS = 10;
+        for (let c = 0; c <= COLS; c++) {
+          for (let r = 0; r <= ROWS; r++) {
+            if (Math.random() < 0.5) nodes.push({ x: (c/COLS)*W, y: (r/ROWS)*H, pulse: Math.random()*Math.PI*2, size: Math.random()>0.85?2.5:1.2 });
+          }
+        }
+        const cellW = W/COLS, cellH = H/ROWS;
+        nodes.forEach((n,i) => nodes.forEach((m,j) => {
+          if (i>=j) return;
+          const dx=Math.abs(n.x-m.x), dy=Math.abs(n.y-m.y);
+          if ((dx<cellW*1.5&&dy<3)||(dy<cellH*1.5&&dx<3)) traces.push({a:n,b:m,alpha:Math.random()*0.1+0.02});
+        }));
+      }
+      resize();
+      window.addEventListener('resize', resize);
+      let frame = 0;
+      function draw() {
+        ctx.clearRect(0,0,W,H);
+        traces.forEach(t => {
+          ctx.beginPath(); ctx.moveTo(t.a.x,t.a.y);
+          if (Math.random()>0.5) ctx.lineTo(t.a.x,t.b.y); else ctx.lineTo(t.b.x,t.a.y);
+          ctx.lineTo(t.b.x,t.b.y); ctx.strokeStyle=`rgba(118,185,0,${t.alpha})`; ctx.lineWidth=0.5; ctx.stroke();
+        });
+        nodes.forEach(n => {
+          n.pulse+=0.025; const a=0.15+Math.sin(n.pulse)*0.12;
+          ctx.beginPath(); ctx.arc(n.x,n.y,n.size,0,Math.PI*2); ctx.fillStyle=`rgba(118,185,0,${a})`; ctx.fill();
+        });
+        if (frame%45===0&&traces.length) {
+          const t=traces[Math.floor(Math.random()*traces.length)]; let p=0;
+          const tick=()=>{p+=0.05;if(p>1)return;const x=t.a.x+(t.b.x-t.a.x)*p,y=t.a.y+(t.b.y-t.a.y)*p;ctx.beginPath();ctx.arc(x,y,2.5,0,Math.PI*2);ctx.fillStyle=`rgba(157,222,0,${0.9-p*0.7})`;ctx.fill();requestAnimationFrame(tick);};tick();
+        }
+        frame++; requestAnimationFrame(draw);
+      }
+      draw();
+    })();
+
+    /* ── CLOCK ── */
+    function updateClock() {
+      const now=new Date(), hh=String(now.getHours()).padStart(2,'0'), mm=String(now.getMinutes()).padStart(2,'0'), ss=String(now.getSeconds()).padStart(2,'0');
+      document.getElementById('nav-clock').textContent=`${hh}:${mm}:${ss}`;
+      document.getElementById('booth-date').textContent=now.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+    }
+    setInterval(updateClock,1000); updateClock();
+    document.getElementById('init-time').textContent=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+
+    /* ── LOAD STATS ── */
+    async function loadStats() {
+      try {
+        const res=await fetch('/api/voters'), data=await res.json();
+        document.getElementById('ms-total').textContent=String(data.length).padStart(2,'0');
+        document.getElementById('ms-voted').textContent=String(data.filter(v=>v.vote_status===1).length).padStart(2,'0');
+      } catch(e) {}
+    }
+    loadStats();
+
+    /* ── STATE MACHINE ── */
+    let currentStage = 'waiting';
+    let currentActiveUID = null;
+
+    function setIndicators(stage) {
+      ['ind-1','ind-2','ind-3'].forEach(id => {
+        const el=document.getElementById(id); el.className='stage-ind';
+        document.getElementById(id+'-status').textContent='PENDING';
+      });
+      if (stage==='waiting') {
+        document.getElementById('ind-1').classList.add('active');
+        document.getElementById('ind-1-status').textContent='WAITING';
+      } else if (stage==='card_matched') {
+        document.getElementById('ind-1').classList.add('done'); document.getElementById('ind-1-status').textContent='VERIFIED';
+        document.getElementById('ind-2').classList.add('active'); document.getElementById('ind-2-status').textContent='SCANNING';
+      } else if (stage==='fp_scan' || stage==='fp_waiting') {
+        document.getElementById('ind-1').classList.add('done'); document.getElementById('ind-1-status').textContent='VERIFIED';
+        document.getElementById('ind-2').classList.add('active'); document.getElementById('ind-2-status').textContent='SCANNING';
+      } else if (stage==='fp_success') {
+        document.getElementById('ind-1').classList.add('done'); document.getElementById('ind-1-status').textContent='VERIFIED';
+        document.getElementById('ind-2').classList.add('done'); document.getElementById('ind-2-status').textContent='VERIFIED';
+        document.getElementById('ind-3').classList.add('active'); document.getElementById('ind-3-status').textContent='UNLOCKED';
+      } else if (stage==='card_mismatch'||stage==='fp_warning') {
+        document.getElementById('ind-1').classList.add('error-state'); document.getElementById('ind-1-status').textContent='REJECTED';
+      }
+    }
+
+    function addActivity(type, text) {
+      const log=document.getElementById('activity-log'), entry=document.createElement('div');
+      entry.className='log-entry';
+      const time=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+      entry.innerHTML=`<div class="log-dot ${type}"></div><div class="log-text">${text}</div><div class="log-time">${time}</div>`;
+      log.prepend(entry);
+      while (log.children.length>7) log.removeChild(log.lastChild);
+    }
+
+    function addHistory(type, name, info) {
+      const list=document.getElementById('history-list');
+      if (list.children.length===1&&list.children[0].querySelector('.hist-name').style.color==='var(--gray)') list.innerHTML='';
+      const item=document.createElement('div'); item.className=`hist-item ${type}`;
+      const time=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+      item.innerHTML=`<div class="hist-name">${name}</div><div class="hist-info">${info}</div><div class="hist-time">${time}</div>`;
+      list.prepend(item);
+      while (list.children.length>5) list.removeChild(list.lastChild);
+    }
+
+    function showStage(id) {
+      document.querySelectorAll('.stage').forEach(s=>s.classList.remove('active'));
+      const el=document.getElementById(id); if (el) el.classList.add('active');
+    }
+
+    function renderState(data) {
+      const stage=data.stage;
+      if (stage===currentStage&&stage!=='waiting') return;
+      currentStage=stage; currentActiveUID=data.uid||null;
+      setIndicators(stage);
+
+      switch(stage) {
+        case 'waiting':
+          showStage('stage-waiting');
+          document.getElementById('hw-vote-box').style.display='none';
+          document.getElementById('hw-already-voted').style.display='none';
+          break;
+
+        case 'card_matched': {
+          const name=data.voter?data.voter.name:'';
+          document.getElementById('card-match-desc').textContent=`Voter card identified for ${name}. Please place your registered finger on the biometric sensor.`;
+          addActivity('ok',`Card verified: ${name}`);
+          showStage('stage-card-matched');
+          setTimeout(()=>{ if(currentStage==='card_matched') showStage('stage-fp-scan'); }, 2000);
+          break;
+        }
+
+        case 'card_mismatch': {
+          document.getElementById('mismatch-uid').textContent=data.uid||'—';
+          addActivity('err',`Unregistered card: ${data.uid}`);
+          addHistory('fail','Unregistered Card',`UID: ${data.uid}`);
+          showStage('stage-card-mismatch');
+          break;
+        }
+
+        case 'fp_waiting':
+        case 'fp_scan':
+          showStage('stage-fp-scan');
+          break;
+
+        case 'fp_warning': {
+          const owner=data.voter?data.voter.name:'—';
+          document.getElementById('fp-warn-owner').textContent=owner;
+          addActivity('warn',`Biometric mismatch for ${owner}'s card`);
+          addHistory('warn',owner,'Biometric Mismatch');
+          showStage('stage-fp-warning');
+          break;
+        }
+
+        case 'fp_success': {
+          const v=data.voter||{};
+          document.getElementById('r-name').textContent   = v.name     || '—';
+          document.getElementById('r-uid').textContent    = data.uid   || '—';
+          document.getElementById('r-voter-id').textContent= v.voter_id|| '—';
+          document.getElementById('r-dob').textContent    = v.dob      || '—';
+          document.getElementById('r-address').textContent= v.address  || '—';
+          document.getElementById('r-fp').textContent     = `Slot #${v.fingerprint_id??'—'}`;
+          document.getElementById('r-time').textContent   = new Date().toLocaleTimeString('en-IN');
+
+          const voteEl        = document.getElementById('r-vote');
+          const hwBox         = document.getElementById('hw-vote-box');
+          const alreadyBanner = document.getElementById('hw-already-voted');
+
+          if (v.vote_status===1) {
+            voteEl.innerHTML='<span class="vote-status-badge voted">✘ Already Voted</span>';
+            hwBox.style.display        ='none';
+            alreadyBanner.style.display='block';
+          } else {
+            voteEl.innerHTML='<span class="vote-status-badge new">✔ Eligible — Ballot Unlocked</span>';
+            hwBox.style.display        ='flex';
+            alreadyBanner.style.display='none';
+          }
+
+          const vstatus=v.vote_status===1?'Already Voted':'Verified (Eligible)';
+          addActivity('ok',`Fingerprint verified: ${v.name} (${vstatus})`);
+          addHistory('ok',v.name||'—',vstatus);
+          loadStats();
+          showStage('stage-success');
+          break;
+        }
+
+        case 'vote_success': {
+          const voterName = data.voter ? data.voter.name : 'Voter';
+          document.getElementById('vote-success-desc').textContent = `Your ballot has been securely recorded in the official database. Thank you for voting, ${voterName}!`;
+          addActivity('ok', `Ballot recorded for ${voterName} (Confidential)`);
+          addHistory('ok', voterName, 'Ballot Cast (Sealed)');
+          loadStats();
+          showStage('stage-vote-success');
+          setTimeout(() => {
+            if (currentStage === 'vote_success') {
+              resetStation();
+            }
+          }, 4000);
+          break;
+        }
+      }
+      document.getElementById('poll-status').textContent=`SYSTEM ONLINE · ${new Date().toLocaleTimeString('en-IN')}`;
+    }
+
+    /* ── MAIN POLLING ── */
+    async function poll() {
+      try {
+        const res=await fetch('/api/get_state'), data=await res.json();
+        renderState(data);
+      } catch(e) { document.getElementById('poll-status').textContent='CONNECTION ERROR'; }
+    }
+    poll(); setInterval(poll,1000);
+
+    /* ── RESET ── */
+    async function resetStation() {
+      try {
+        await fetch('/api/reset',{method:'POST'});
+        currentStage='waiting'; currentActiveUID=null;
+        showStage('stage-waiting'); setIndicators('waiting');
+        document.getElementById('hw-vote-box').style.display='none';
+        document.getElementById('hw-already-voted').style.display='none';
+        addActivity('ok','Terminal reset — ready for next voter');
+      } catch(e) { console.error(e); }
+    }
+
+    /* ── CAST VOTE VIA WEB/UI (FALLBACK) ── */
+    async function castWebVote(partyId) {
+      if (!currentActiveUID) {
+        alert('Please scan card and verify fingerprint first!');
+        return;
+      }
+      try {
+        const res = await fetch(`/api/vote_candidate?uid=${currentActiveUID}&party_id=${partyId}`);
+        const data = await res.json();
+        if (data.success) {
+          addActivity('ok', `Vote cast for ${data.party_name}!`);
+          loadStats();
+        } else {
+          alert(data.message || 'Vote failed');
+        }
+      } catch(e) { console.error(e); }
+    }
+  </script>
+</body>
+</html>

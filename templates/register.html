@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Voter System — Register</title>
+  <meta name="description" content="Secure biometric voter registration — RFID + Fingerprint" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;600;700;900&family=Inter:wght@300;400;500;600&display=swap"
+    rel="stylesheet" />
+
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --black: #000000;
+      --dark: #080808;
+      --dark2: #0D0D0D;
+      --card: #111111;
+      --card2: #161616;
+      --green: #76B900;
+      --green-glow: #9DDE00;
+      --green-dim: #4A7400;
+      --green-neon: #76B900;
+      --white: #FFFFFF;
+      --gray: #888888;
+      --gray2: #444444;
+      --border: rgba(118, 185, 0, 0.25);
+      --border2: rgba(118, 185, 0, 0.08);
+      --glow: 0 0 20px rgba(118, 185, 0, 0.4);
+      --glow-sm: 0 0 10px rgba(118, 185, 0, 0.3);
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--black);
+      color: var(--white);
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* ─── CIRCUIT CANVAS ─────────────────────────────────── */
+    #circuit-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.7;
+    }
+
+    /* ─── GREEN LASER LINES ──────────────────────────────── */
+    .laser-lines {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .laser {
+      position: absolute;
+      background: linear-gradient(90deg, transparent, rgba(118, 185, 0, 0.15), transparent);
+      height: 1px;
+      width: 100%;
+      animation: laser-sweep linear infinite;
+    }
+
+    .laser:nth-child(1) {
+      top: 20%;
+      animation-duration: 8s;
+      animation-delay: 0s;
+    }
+
+    .laser:nth-child(2) {
+      top: 45%;
+      animation-duration: 12s;
+      animation-delay: 3s;
+      opacity: 0.5;
+    }
+
+    .laser:nth-child(3) {
+      top: 70%;
+      animation-duration: 9s;
+      animation-delay: 6s;
+    }
+
+    .laser:nth-child(4) {
+      top: 88%;
+      animation-duration: 14s;
+      animation-delay: 1s;
+      opacity: 0.3;
+    }
+
+    @keyframes laser-sweep {
+      0% {
+        transform: translateX(-100%);
+        opacity: 0;
+      }
+
+      10% {
+        opacity: 1;
+      }
+
+      90% {
+        opacity: 1;
+      }
+
+      100% {
+        transform: translateX(100%);
+        opacity: 0;
+      }
+    }
+
+    /* Diagonal laser */
+    .laser-diag {
+      position: fixed;
+      width: 200%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(118, 185, 0, 0.12), rgba(118, 185, 0, 0.2), rgba(118, 185, 0, 0.12), transparent);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .laser-diag:nth-child(1) {
+      top: 30%;
+      left: -50%;
+      transform: rotate(-15deg);
+      animation: laser-diag-anim 10s linear infinite;
+    }
+
+    .laser-diag:nth-child(2) {
+      top: 60%;
+      left: -50%;
+      transform: rotate(-8deg);
+      animation: laser-diag-anim 14s linear infinite;
+      animation-delay: 4s;
+      opacity: 0.5;
+    }
+
+    @keyframes laser-diag-anim {
+      0% {
+        opacity: 0;
+        transform: rotate(-15deg) translateX(-10%);
+      }
+
+      20% {
+        opacity: 1;
+      }
+
+      80% {
+        opacity: 1;
+      }
+
+      100% {
+        opacity: 0;
+        transform: rotate(-15deg) translateX(10%);
+      }
+    }
+
+    /* ─── GLOW BLOB ──────────────────────────────────────── */
+    .glow-blob {
+      position: fixed;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 0;
+      filter: blur(80px);
+    }
+
+    .glow-blob-1 {
+      width: 500px;
+      height: 500px;
+      background: radial-gradient(circle, rgba(118, 185, 0, 0.08) 0%, transparent 70%);
+      top: -100px;
+      right: 10%;
+      animation: blob-pulse 6s ease-in-out infinite;
+    }
+
+    .glow-blob-2 {
+      width: 300px;
+      height: 300px;
+      background: radial-gradient(circle, rgba(118, 185, 0, 0.06) 0%, transparent 70%);
+      bottom: 10%;
+      left: 5%;
+      animation: blob-pulse 8s ease-in-out infinite reverse;
+    }
+
+    @keyframes blob-pulse {
+
+      0%,
+      100% {
+        transform: scale(1);
+        opacity: 0.6;
+      }
+
+      50% {
+        transform: scale(1.2);
+        opacity: 1;
+      }
+    }
+
+    /* ─── LAYOUT ─────────────────────────────────────────── */
+    .page-wrapper {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ─── NAV ────────────────────────────────────────────── */
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 48px;
+      border-bottom: 1px solid rgba(118, 185, 0, 0.15);
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(20px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      text-decoration: none;
+    }
+
+    /* SVG shield logo */
+    .nav-logo {
+      width: 44px;
+      height: 44px;
+      position: relative;
+    }
+
+    .nav-logo svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .nav-text {}
+
+    .nav-system {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.65rem;
+      font-weight: 400;
+      color: var(--green);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+
+    .nav-title-text {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--white);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .nav-link {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--gray);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      text-decoration: none;
+      transition: color 0.2s;
+      position: relative;
+      padding-bottom: 3px;
+    }
+
+    .nav-link:hover {
+      color: var(--green);
+    }
+
+    .nav-link.active {
+      color: var(--green);
+    }
+
+    .nav-link.active::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--green);
+      box-shadow: var(--glow-sm);
+    }
+
+    .nav-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'Orbitron', monospace;
+      font-size: 0.62rem;
+      color: var(--green);
+      letter-spacing: 1px;
+      border: 1px solid rgba(118, 185, 0, 0.3);
+      border-radius: 2px;
+      padding: 5px 12px;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      background: var(--green);
+      border-radius: 50%;
+      animation: pulse-green 1.5s ease-in-out infinite;
+      box-shadow: 0 0 6px var(--green);
+    }
+
+    @keyframes pulse-green {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.3;
+      }
+    }
+
+    /* ─── HERO ───────────────────────────────────────────── */
+    .hero {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 60px;
+      align-items: center;
+      padding: 60px 48px 48px;
+      max-width: 1200px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* ─── HERO LEFT ──────────────────────────────────────── */
+    .hero-tag {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.62rem;
+      font-weight: 400;
+      color: var(--green);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hero-tag::before {
+      content: '';
+      display: block;
+      width: 24px;
+      height: 2px;
+      background: var(--green);
+      box-shadow: var(--glow-sm);
+    }
+
+    h1 {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: clamp(2.4rem, 5vw, 4rem);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    h1 .white {
+      color: var(--white);
+    }
+
+    h1 .green-title {
+      color: var(--green);
+      display: block;
+      font-size: clamp(2.8rem, 6vw, 4.8rem);
+      text-shadow: 0 0 30px rgba(118, 185, 0, 0.4);
+    }
+
+    .hero-desc {
+      font-size: 0.88rem;
+      color: var(--gray);
+      line-height: 1.8;
+      margin: 24px 0 36px;
+      max-width: 380px;
+      font-weight: 300;
+    }
+
+    /* Stats row */
+    .stats-row {
+      display: flex;
+      gap: 32px;
+      margin-bottom: 36px;
+    }
+
+    .stat-item {}
+
+    .stat-num {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--green);
+      text-shadow: var(--glow-sm);
+      display: block;
+    }
+
+    .stat-label {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.75rem;
+      color: var(--gray);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+
+    .stat-divider {
+      width: 1px;
+      background: var(--gray2);
+    }
+
+    /* Steps */
+    .steps {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 16px;
+      background: var(--dark2);
+      border-left: 2px solid transparent;
+      transition: all 0.3s;
+      cursor: default;
+    }
+
+    .step-item:hover {
+      border-left-color: var(--green);
+      background: rgba(118, 185, 0, 0.04);
+    }
+
+    .step-num {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--green);
+      min-width: 28px;
+    }
+
+    .step-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .step-content strong {
+      display: block;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--white);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .step-content span {
+      font-size: 0.75rem;
+      color: var(--gray);
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .step-icon {
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.5;
+    }
+
+    .step-icon svg {
+      width: 16px;
+      height: 16px;
+      stroke: var(--green);
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* ─── FORM CARD ──────────────────────────────────────── */
+    .form-card {
+      background: var(--card);
+      border: 1px solid rgba(118, 185, 0, 0.2);
+      border-top: 2px solid var(--green);
+      padding: 36px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Corner accents */
+    .form-card::before,
+    .form-card::after {
+      content: '';
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border-color: var(--green);
+      border-style: solid;
+    }
+
+    .form-card::before {
+      bottom: 0;
+      right: 0;
+      border-width: 0 2px 2px 0;
+    }
+
+    .form-card::after {
+      bottom: 0;
+      left: 0;
+      border-width: 0 0 2px 2px;
+    }
+
+    .corner-tr {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 20px;
+      height: 20px;
+      border-top: 2px solid var(--green);
+      border-right: 2px solid var(--green);
+    }
+
+    /* Scan line inside form */
+    .form-scan {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(118, 185, 0, 0.4), transparent);
+      animation: form-scan-move 4s linear infinite;
+      pointer-events: none;
+    }
+
+    @keyframes form-scan-move {
+      0% {
+        top: 0;
+        opacity: 0;
+      }
+
+      5% {
+        opacity: 1;
+      }
+
+      95% {
+        opacity: 1;
+      }
+
+      100% {
+        top: 100%;
+        opacity: 0;
+      }
+    }
+
+    .form-header {
+      margin-bottom: 28px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid rgba(118, 185, 0, 0.1);
+    }
+
+    .form-header-tag {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.58rem;
+      color: var(--green);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .form-header h2 {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--white);
+    }
+
+    /* Fields */
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    label {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.58rem;
+      font-weight: 600;
+      color: var(--green);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .input-wrap {
+      position: relative;
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      opacity: 0.45;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+    }
+
+    .input-icon svg {
+      width: 14px;
+      height: 14px;
+      stroke: var(--green);
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .input-icon-top {
+      top: 14px;
+      transform: none;
+    }
+
+    input,
+    textarea {
+      width: 100%;
+      padding: 11px 12px 11px 38px;
+      background: #0A0A0A;
+      border: 1px solid rgba(118, 185, 0, 0.15);
+      border-bottom: 1px solid rgba(118, 185, 0, 0.3);
+      color: var(--white);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.85rem;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      -webkit-appearance: none;
+      border-radius: 0;
+    }
+
+    textarea {
+      resize: none;
+      min-height: 72px;
+      padding-top: 10px;
+    }
+
+    input:focus,
+    textarea:focus {
+      border-color: var(--green);
+      box-shadow: 0 0 0 1px rgba(118, 185, 0, 0.2), inset 0 0 10px rgba(118, 185, 0, 0.03);
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+      color: var(--gray2);
+      font-size: 0.8rem;
+    }
+
+    input[type="date"] {
+      background: #0A0A0A;
+      color: var(--gray2);
+      font-size: 0.8rem;
+    }
+
+    input[type="date"]::-webkit-datetime-edit,
+    input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+    input[type="date"]::-webkit-datetime-edit-text,
+    input[type="date"]::-webkit-datetime-edit-month-field,
+    input[type="date"]::-webkit-datetime-edit-day-field,
+    input[type="date"]::-webkit-datetime-edit-year-field {
+      color: var(--gray2);
+      font-size: 0.8rem;
+    }
+
+    input[type="date"]:focus,
+    input[type="date"].has-val {
+      color: var(--white);
+    }
+
+    input[type="date"]:focus::-webkit-datetime-edit,
+    input[type="date"]:focus::-webkit-datetime-edit-fields-wrapper,
+    input[type="date"]:focus::-webkit-datetime-edit-month-field,
+    input[type="date"]:focus::-webkit-datetime-edit-day-field,
+    input[type="date"]:focus::-webkit-datetime-edit-year-field,
+    input[type="date"].has-val::-webkit-datetime-edit,
+    input[type="date"].has-val::-webkit-datetime-edit-fields-wrapper,
+    input[type="date"].has-val::-webkit-datetime-edit-month-field,
+    input[type="date"].has-val::-webkit-datetime-edit-day-field,
+    input[type="date"].has-val::-webkit-datetime-edit-year-field {
+      color: var(--white);
+    }
+
+    input[type="date"]:focus::-webkit-datetime-edit-text,
+    input[type="date"].has-val::-webkit-datetime-edit-text {
+      color: var(--gray);
+    }
+
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.3) sepia(1) saturate(5) hue-rotate(55deg);
+      cursor: pointer;
+      opacity: 0.5;
+    }
+
+    .mono-input {
+      font-family: 'Orbitron', monospace !important;
+      font-size: 0.8rem !important;
+      letter-spacing: 2px !important;
+      text-transform: uppercase !important;
+    }
+
+    /* Submit */
+    .btn-submit {
+      width: 100%;
+      padding: 14px;
+      background: var(--green);
+      color: var(--black);
+      border: none;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-submit::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.2) 50%, transparent 100%);
+      transform: translateX(-100%);
+      transition: transform 0.4s;
+    }
+
+    .btn-submit:hover {
+      background: var(--green-glow);
+      box-shadow: 0 0 30px rgba(118, 185, 0, 0.5), 0 0 60px rgba(118, 185, 0, 0.2);
+    }
+
+    .btn-submit:hover::before {
+      transform: translateX(100%);
+    }
+
+    .btn-submit:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Verify link */
+    .verify-link {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--gray);
+      font-family: 'Rajdhani', sans-serif;
+      letter-spacing: 1px;
+    }
+
+    .verify-link a {
+      color: var(--green);
+      text-decoration: none;
+      font-weight: 600;
+      transition: text-shadow 0.2s;
+    }
+
+    .verify-link a:hover {
+      text-shadow: var(--glow-sm);
+    }
+
+    /* ─── BOTTOM BAR ─────────────────────────────────────── */
+    .bottom-bar {
+      border-top: 1px solid rgba(118, 185, 0, 0.12);
+      padding: 0 48px;
+      background: rgba(0, 0, 0, 0.9);
+      display: flex;
+      gap: 0;
+    }
+
+    .bottom-tab {
+      padding: 18px 0;
+      margin-right: 40px;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--gray);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+      text-decoration: none;
+    }
+
+    .bottom-tab:hover {
+      color: var(--green);
+    }
+
+    .bottom-tab.active {
+      color: var(--green);
+      border-bottom-color: var(--green);
+    }
+
+    /* ─── TOAST ─────────────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 32px;
+      right: 32px;
+      z-index: 999;
+      min-width: 300px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      font-size: 0.85rem;
+      transform: translateX(400px);
+      opacity: 0;
+      transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: none;
+      border-left: 3px solid;
+      background: #0D0D0D;
+    }
+
+    #toast.show {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #toast.success {
+      border-color: var(--green);
+    }
+
+    #toast.error {
+      border-color: #FF3A3A;
+    }
+
+    #toast.warning {
+      border-color: #FFB800;
+    }
+
+    #toast .t-icon {
+      font-size: 18px;
+    }
+
+    #toast .t-title {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    #toast .t-body {
+      font-size: 0.78rem;
+      color: var(--gray);
+      margin-top: 2px;
+    }
+
+    /* ─── SPINNER ────────────────────────────────────────── */
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(0, 0, 0, 0.3);
+      border-top-color: var(--black);
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* ─── RESPONSIVE ─────────────────────────────────────── */
+    @media (max-width: 900px) {
+      .hero {
+        grid-template-columns: 1fr;
+        gap: 32px;
+        padding: 32px 24px;
+      }
+
+      nav {
+        padding: 14px 24px;
+      }
+
+      .stats-row {
+        display: none;
+      }
+
+      .field-row {
+        grid-template-columns: 1fr;
+      }
+
+      .bottom-bar {
+        padding: 0 24px;
+        overflow-x: auto;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <canvas id="circuit-canvas"></canvas>
+
+  <!-- Laser lines -->
+  <div class="laser-lines">
+    <div class="laser"></div>
+    <div class="laser"></div>
+    <div class="laser"></div>
+    <div class="laser"></div>
+  </div>
+  <div class="laser-diag"></div>
+  <div class="laser-diag"></div>
+
+  <!-- Glow blobs -->
+  <div class="glow-blob glow-blob-1"></div>
+  <div class="glow-blob glow-blob-2"></div>
+
+  <div class="page-wrapper">
+
+    <!-- NAV -->
+    <nav>
+      <a class="nav-brand" href="/">
+        <div class="nav-logo">
+          <svg viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="22,2 40,12 40,32 22,42 4,32 4,12" fill="none" stroke="#76B900" stroke-width="1.5" />
+            <polygon points="22,8 36,15 36,29 22,36 8,29 8,15" fill="none" stroke="#76B900" stroke-width="0.5"
+              opacity="0.4" />
+            <text x="22" y="27" text-anchor="middle" font-family="Orbitron" font-size="11" font-weight="700"
+              fill="#76B900">SVS</text>
+          </svg>
+        </div>
+        <div class="nav-text">
+          <div class="nav-system">Smart Voter</div>
+          <div class="nav-title-text">Verification System</div>
+        </div>
+      </a>
+      <div class="nav-right">
+        <a class="nav-link active" href="/">Register</a>
+        <a class="nav-link" href="/verify">Verify</a>
+        <a class="nav-link" href="/vote">EVM Unit</a>
+        <a class="nav-link" href="/results">Live Results</a>
+        <div class="nav-status">
+          <div class="status-dot"></div>
+          SYSTEM ONLINE
+        </div>
+      </div>
+    </nav>
+
+    <!-- HERO -->
+    <section class="hero">
+
+      <!-- LEFT -->
+      <div class="hero-left">
+        <div class="hero-tag">Biometric Registration Portal</div>
+        <h1>
+          <span class="white">VOTER</span>
+          <span class="green-title">REGISTRATION</span>
+        </h1>
+        <p class="hero-desc">
+          Secure, tamper-proof voter identity registration using RFID card UID and fingerprint biometrics. Register once
+          — your identity is cryptographically tied to your card and fingerprint.
+        </p>
+
+        <!-- Live Stats -->
+        <div class="stats-row">
+          <div class="stat-item">
+            <span class="stat-num" id="stat-total">—</span>
+            <span class="stat-label">Registered</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-item">
+            <span class="stat-num" id="stat-voted">—</span>
+            <span class="stat-label">Voted Today</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-item">
+            <span class="stat-num" id="stat-pending">—</span>
+            <span class="stat-label">Pending</span>
+          </div>
+        </div>
+
+        <!-- Steps -->
+        <div class="steps">
+          <div class="step-item">
+            <span class="step-num">01</span>
+            <div class="step-content">
+              <strong>Complete Registration</strong>
+              <span>Enter identity details + RFID UID + Fingerprint Slot</span>
+            </div>
+            <span class="step-icon">
+              <svg viewBox="0 0 24 24">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="16" y1="13" x2="8" y2="13" />
+                <line x1="16" y1="17" x2="8" y2="17" />
+                <polyline points="10 9 9 9 8 9" />
+              </svg>
+            </span>
+          </div>
+          <div class="step-item">
+            <span class="step-num">02</span>
+            <div class="step-content">
+              <strong>ElectorScan — Stage 1</strong>
+              <span>RFID voter card swept at booth — UID sealed against the electoral roll</span>
+            </div>
+            <span class="step-icon">
+              <svg viewBox="0 0 24 24">
+                <rect x="2" y="5" width="20" height="14" rx="2" />
+                <line x1="2" y1="10" x2="22" y2="10" />
+              </svg>
+            </span>
+          </div>
+          <div class="step-item">
+            <span class="step-num">03</span>
+            <div class="step-content">
+              <strong>RidgeLock — Stage 2</strong>
+              <span>Minutiae mapped and sealed — biometric identity confirmed</span>
+            </div>
+            <span class="step-icon">
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M12 2C9.243 2 7 4.243 7 7v3M12 2c2.757 0 5 2.243 5 5v3M7 10c0 4.411 2.239 7 5 7s5-2.589 5-7M9 10c0 2.21.895 4 2 4" />
+              </svg>
+            </span>
+          </div>
+          <div class="step-item">
+            <span class="step-num">04</span>
+            <div class="step-content">
+              <strong>Vote Unlocked</strong>
+              <span>System authorises voting, updates vote status</span>
+            </div>
+            <span class="step-icon">
+              <svg viewBox="0 0 24 24">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: FORM -->
+      <div class="form-card">
+        <div class="corner-tr"></div>
+        <div class="form-scan"></div>
+
+        <div class="form-header">
+          <div class="form-header-tag">// New Voter Registration</div>
+          <h2>Identity Entry Form</h2>
+        </div>
+
+        <form id="reg-form">
+          <div class="field-group">
+
+            <!-- Full Name -->
+            <div class="field">
+              <label for="name">Full Name</label>
+              <div class="input-wrap">
+                <span class="input-icon">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                </span>
+                <input type="text" id="name" name="name" placeholder="Enter full legal name" required
+                  autocomplete="off" />
+              </div>
+            </div>
+
+            <!-- Voter ID + DOB -->
+            <div class="field-row">
+              <div class="field">
+                <label for="voter_id">Voter ID</label>
+                <div class="input-wrap">
+                  <span class="input-icon">
+                    <svg viewBox="0 0 24 24">
+                      <rect x="2" y="5" width="20" height="14" rx="2" />
+                      <path d="M16 10h2M16 14h2M6 10h2v4H6z" />
+                    </svg>
+                  </span>
+                  <input type="text" id="voter_id" name="voter_id" placeholder="TN/27/XXXXXXX" required
+                    autocomplete="off" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="dob">Date of Birth</label>
+                <div class="input-wrap">
+                  <span class="input-icon">
+                    <svg viewBox="0 0 24 24">
+                      <rect x="3" y="4" width="18" height="18" rx="2" />
+                      <line x1="16" y1="2" x2="16" y2="6" />
+                      <line x1="8" y1="2" x2="8" y2="6" />
+                      <line x1="3" y1="10" x2="21" y2="10" />
+                    </svg>
+                  </span>
+                  <input type="date" id="dob" name="dob" required />
+                </div>
+              </div>
+            </div>
+
+            <!-- Address -->
+            <div class="field">
+              <label for="address">Address</label>
+              <div class="input-wrap">
+                <span class="input-icon input-icon-top">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                </span>
+                <textarea id="address" name="address" placeholder="Door No, Street, City, District — Pincode"
+                  required></textarea>
+              </div>
+            </div>
+
+            <!-- UID + FP Slot -->
+            <div class="field-row">
+              <div class="field">
+                <label for="uid">RFID Card UID</label>
+                <div class="input-wrap">
+                  <span class="input-icon">
+                    <svg viewBox="0 0 24 24">
+                      <path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0" />
+                      <circle cx="12" cy="20" r="1" fill="currentColor" stroke="none" />
+                    </svg>
+                  </span>
+                  <input type="text" id="uid" name="uid" placeholder="e.g. 21AB6761" required autocomplete="off"
+                    class="mono-input" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="fingerprint_id">FP Slot ID</label>
+                <div class="input-wrap">
+                  <span class="input-icon">
+                    <svg viewBox="0 0 24 24">
+                      <path d="M18 11v5a5 5 0 0 1-10 0v-5M12 2a4 4 0 0 1 4 4v5a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4z" />
+                    </svg>
+                  </span>
+                  <input type="number" id="fingerprint_id" name="fingerprint_id" placeholder="1 – 127" min="1" max="127"
+                    required />
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <button type="submit" class="btn-submit" id="submit-btn">
+            Register Voter
+          </button>
+        </form>
+
+        <div class="verify-link">
+          Already registered? <a href="/verify">→ Go to Verification Station</a>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- BOTTOM TAB BAR -->
+    <div class="bottom-bar">
+      <a class="bottom-tab active" href="/">Registration</a>
+      <a class="bottom-tab" href="/verify">Verification Station</a>
+      <a class="bottom-tab" href="/vote">EVM Ballot Unit</a>
+      <a class="bottom-tab" href="/results">Live Results</a>
+    </div>
+
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast">
+    <span class="t-icon" id="t-icon"></span>
+    <div>
+      <div class="t-title" id="t-title"></div>
+      <div class="t-body" id="t-body"></div>
+    </div>
+  </div>
+
+  <script>
+    /* ─── CIRCUIT BOARD CANVAS ───────────────────────────── */
+    (function () {
+      const canvas = document.getElementById('circuit-canvas');
+      const ctx = canvas.getContext('2d');
+      let W, H;
+
+      function resize() {
+        W = canvas.width = window.innerWidth;
+        H = canvas.height = window.innerHeight;
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      // Generate circuit nodes
+      const nodes = [];
+      const COLS = 16, ROWS = 10;
+      for (let c = 0; c <= COLS; c++) {
+        for (let r = 0; r <= ROWS; r++) {
+          if (Math.random() < 0.55) {
+            nodes.push({
+              x: (c / COLS) * W,
+              y: (r / ROWS) * H,
+              active: false,
+              pulse: Math.random() * Math.PI * 2,
+              size: Math.random() > 0.85 ? 3 : 1.5
+            });
+          }
+        }
+      }
+
+      // Generate trace paths between adjacent nodes
+      const traces = [];
+      nodes.forEach((n, i) => {
+        nodes.forEach((m, j) => {
+          if (i >= j) return;
+          const dx = Math.abs(n.x - m.x), dy = Math.abs(n.y - m.y);
+          const cellW = W / COLS, cellH = H / ROWS;
+          if ((dx < cellW * 1.5 && dy < 2) || (dy < cellH * 1.5 && dx < 2)) {
+            traces.push({ a: n, b: m, alpha: Math.random() * 0.12 + 0.03 });
+          }
+        });
+      });
+
+      let frame = 0;
+      function draw() {
+        ctx.clearRect(0, 0, W, H);
+
+        // Update node positions responsively
+        nodes.forEach((n, i) => {
+          const c = Math.floor(i / (ROWS + 1));
+          const r = i % (ROWS + 1);
+          n.x = (c / COLS) * W;
+          n.y = (r / ROWS) * H;
+        });
+
+        // Draw traces
+        traces.forEach(t => {
+          ctx.beginPath();
+          ctx.moveTo(t.a.x, t.a.y);
+          // 90-degree bend
+          if (Math.random() < 0.5) {
+            ctx.lineTo(t.a.x, t.b.y);
+          } else {
+            ctx.lineTo(t.b.x, t.a.y);
+          }
+          ctx.lineTo(t.b.x, t.b.y);
+          ctx.strokeStyle = `rgba(118,185,0,${t.alpha})`;
+          ctx.lineWidth = 0.5;
+          ctx.stroke();
+        });
+
+        // Draw nodes
+        nodes.forEach(n => {
+          n.pulse += 0.02;
+          const a = 0.2 + Math.sin(n.pulse) * 0.15;
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.size, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(118,185,0,${a})`;
+          ctx.fill();
+
+          if (n.size > 2) {
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, n.size + 2, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(118,185,0,${a * 0.4})`;
+            ctx.lineWidth = 0.5;
+            ctx.stroke();
+          }
+        });
+
+        // Travelling data packets on traces
+        if (frame % 60 === 0) {
+          const t = traces[Math.floor(Math.random() * traces.length)];
+          if (t) {
+            animatePacket(t.a.x, t.a.y, t.b.x, t.b.y);
+          }
+        }
+        frame++;
+        requestAnimationFrame(draw);
+      }
+
+      function animatePacket(x1, y1, x2, y2) {
+        let progress = 0;
+        function step() {
+          progress += 0.04;
+          if (progress > 1) return;
+          const x = x1 + (x2 - x1) * progress;
+          const y = y1 + (y2 - y1) * progress;
+          ctx.beginPath();
+          ctx.arc(x, y, 2, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(157,222,0,${0.8 - progress * 0.5})`;
+          ctx.fill();
+          requestAnimationFrame(step);
+        }
+        step();
+      }
+
+      draw();
+    })();
+
+    /* ─── LIVE STATS ─────────────────────────────────────── */
+    async function loadStats() {
+      try {
+        const res = await fetch('/api/voters');
+        const data = await res.json();
+        const total = data.length;
+        const voted = data.filter(v => v.vote_status === 1).length;
+        const pending = total - voted;
+        document.getElementById('stat-total').textContent = total.toString().padStart(2, '0');
+        document.getElementById('stat-voted').textContent = voted.toString().padStart(2, '0');
+        document.getElementById('stat-pending').textContent = pending.toString().padStart(2, '0');
+      } catch (e) { }
+    }
+    loadStats();
+
+    /* ─── AUTO UPPERCASE UID & DOB COLOR TOGGLE ─────────── */
+    const dobEl = document.getElementById('dob');
+    if (dobEl) {
+      dobEl.addEventListener('change', function () {
+        if (this.value) this.classList.add('has-val');
+        else this.classList.remove('has-val');
+      });
+      dobEl.addEventListener('input', function () {
+        if (this.value) this.classList.add('has-val');
+        else this.classList.remove('has-val');
+      });
+    }
+
+    document.getElementById('uid').addEventListener('input', function () {
+      const pos = this.selectionStart;
+      this.value = this.value.toUpperCase();
+      this.setSelectionRange(pos, pos);
+    });
+
+    /* ─── TOAST ─────────────────────────────────────────── */
+    let toastTimer;
+    function showToast(type, title, body) {
+      const icons = { success: '✔', error: '✘', warning: '⚠' };
+      document.getElementById('t-icon').textContent = icons[type] || '●';
+      document.getElementById('t-title').textContent = title;
+      document.getElementById('t-body').textContent = body;
+      const el = document.getElementById('toast');
+      el.className = `show ${type}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.className = type; }, 4500);
+    }
+
+    /* ─── FORM SUBMIT ────────────────────────────────────── */
+    document.getElementById('reg-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const btn = document.getElementById('submit-btn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Registering…';
+
+      try {
+        const res = await fetch('/register', { method: 'POST', body: new FormData(this) });
+        const data = await res.json();
+        if (data.success) {
+          showToast('success', 'Registration Complete', data.message);
+          this.reset();
+          loadStats();
+          setTimeout(() => window.location.href = '/verify', 2200);
+        } else {
+          showToast('error', 'Registration Failed', data.message);
+        }
+      } catch (err) {
+        showToast('error', 'Connection Error', 'Flask server unreachable.');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = 'Register Voter';
+      }
+    });
+  </script>
+</body>
+
+</html>

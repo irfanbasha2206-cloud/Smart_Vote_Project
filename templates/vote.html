@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Voter — EVM Hardware Terminal & VVPAT</title>
+  <meta name="description" content="Live EVM Hardware Telemetry Monitor & VVPAT Unit" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700;800&family=Orbitron:wght@500;700;900&family=Inter:wght@300;400;500;600&display=swap"
+    rel="stylesheet" />
+
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --black: #000000;
+      --dark: #080808;
+      --card: #0E0E0E;
+      --card2: #141414;
+      --card-border: #1F1F1F;
+      --green: #76B900;
+      --g-glow: #9DDE00;
+      --white: #FFFFFF;
+      --gray: #888888;
+      --gray2: #333333;
+      --border: rgba(118, 185, 0, 0.25);
+      --evm-blue: #0D6EFD;
+      --evm-red: #FF2A2A;
+      --evm-yellow: #FFB800;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--black);
+      color: var(--white);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .laser-h {
+      position: fixed;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(118, 185, 0, 0.15), transparent);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .laser-h:nth-child(1) {
+      top: 18%;
+    }
+
+    .laser-h:nth-child(2) {
+      top: 75%;
+    }
+
+    /* ─── NAV ────────────────────────────────────────────── */
+    nav {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 40px;
+      border-bottom: 1px solid rgba(118, 185, 0, 0.15);
+      background: rgba(0, 0, 0, 0.92);
+      backdrop-filter: blur(20px);
+    }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      text-decoration: none;
+    }
+
+    .nav-logo {
+      width: 38px;
+      height: 38px;
+    }
+
+    .nav-logo svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .nav-system {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.58rem;
+      color: var(--green);
+      letter-spacing: 3px;
+    }
+
+    .nav-title-text {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .nav-link {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--gray);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+
+    .nav-link:hover,
+    .nav-link.active {
+      color: var(--green);
+    }
+
+    .mode-pill {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.6rem;
+      padding: 5px 12px;
+      border: 1px solid var(--green);
+      background: rgba(118, 185, 0, 0.08);
+      color: var(--green);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse-glow 1.2s infinite;
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    @keyframes pulse-glow {
+
+      0%,
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      50% {
+        opacity: 0.4;
+        transform: scale(0.8);
+      }
+    }
+
+    /* ─── MAIN LAYOUT ─────────────────────────────────────── */
+    main {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      max-width: 1240px;
+      margin: 0 auto;
+      width: 100%;
+      padding: 24px 24px 60px;
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 28px;
+      align-items: start;
+    }
+
+    /* ─── EVM HARDWARE TERMINAL ──────────────────────────── */
+    .evm-unit {
+      background: var(--card);
+      border: 2px solid rgba(118, 185, 0, 0.3);
+      border-top: 4px solid var(--green);
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 0 50px rgba(0, 0, 0, 0.8), 0 0 30px rgba(118, 185, 0, 0.08);
+    }
+
+    .evm-header {
+      padding: 16px 24px;
+      background: rgba(118, 185, 0, 0.06);
+      border-bottom: 1px solid rgba(118, 185, 0, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .evm-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--green);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .evm-model {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.6rem;
+      color: var(--gray);
+      letter-spacing: 1.5px;
+      margin-top: 2px;
+    }
+
+    .evm-status-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sim-toggle-btn {
+      padding: 5px 10px;
+      background: transparent;
+      border: 1px solid var(--gray2);
+      color: var(--gray);
+      font-family: 'Orbitron', monospace;
+      font-size: 0.55rem;
+      letter-spacing: 1px;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: all 0.2s;
+    }
+
+    .sim-toggle-btn:hover,
+    .sim-toggle-btn.active {
+      border-color: var(--green);
+      color: var(--green);
+      background: rgba(118, 185, 0, 0.1);
+    }
+
+    /* Ballot Candidates List */
+    .ballot-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .ballot-row {
+      display: grid;
+      grid-template-columns: 44px 1fr 80px 40px 110px;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--card-border);
+      background: #0A0A0A;
+      transition: all 0.25s;
+      border-left: 3px solid transparent;
+      position: relative;
+    }
+
+    .ballot-row:nth-child(even) {
+      background: #0D0D0D;
+    }
+
+    .ballot-row:hover {
+      background: rgba(118, 185, 0, 0.04);
+      border-left-color: rgba(118, 185, 0, 0.5);
+    }
+
+    .ballot-row.hardware-active {
+      background: rgba(118, 185, 0, 0.18) !important;
+      border-left-color: var(--green) !important;
+      box-shadow: inset 0 0 20px rgba(118, 185, 0, 0.25);
+    }
+
+    .cand-num {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--gray);
+      text-align: center;
+    }
+
+    .cand-info strong {
+      display: inline-block;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--white);
+    }
+
+    .cand-info span {
+      font-size: 0.82rem;
+      color: var(--green);
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      margin-left: 6px;
+    }
+
+    .cand-party-full {
+      font-size: 0.7rem;
+      color: var(--gray);
+      margin-top: 1px;
+    }
+
+    .gpio-tag {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.52rem;
+      color: var(--gray2);
+      letter-spacing: 1px;
+    }
+
+    /* Symbol Box */
+    .symbol-box {
+      width: 64px;
+      height: 44px;
+      border: 1px solid rgba(118, 185, 0, 0.2);
+      background: #050505;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px;
+    }
+
+    .symbol-box svg {
+      width: 100%;
+      height: 100%;
+      stroke: var(--green);
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* LED Lamp */
+    .lamp-wrap {
+      display: flex;
+      justify-content: center;
+    }
+
+    .evm-led {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #250000;
+      border: 1px solid #450000;
+      transition: all 0.2s;
+    }
+
+    .evm-led.lit {
+      background: var(--evm-red);
+      box-shadow: 0 0 16px var(--evm-red), 0 0 30px var(--evm-red);
+    }
+
+    /* Hardware Pin / Button Unit */
+    .hw-btn-trigger {
+      width: 100%;
+      height: 38px;
+      background: #111111;
+      border: 1px solid rgba(118, 185, 0, 0.3);
+      border-radius: 3px;
+      color: var(--green);
+      font-family: 'Orbitron', monospace;
+      font-size: 0.6rem;
+      letter-spacing: 1px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+
+    .hw-btn-trigger:hover {
+      background: rgba(118, 185, 0, 0.15);
+      border-color: var(--green);
+      box-shadow: 0 0 12px rgba(118, 185, 0, 0.3);
+    }
+
+    .hw-btn-trigger svg {
+      width: 12px;
+      height: 12px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+    }
+
+    /* ─── RIGHT PANEL: VVPAT & HARDWARE TELEMETRY ─────────── */
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .panel-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--green);
+      padding: 18px;
+    }
+
+    .card-heading {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.6rem;
+      color: var(--green);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(118, 185, 0, 0.15);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .v-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .v-field {}
+
+    .v-lbl {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.52rem;
+      color: var(--gray);
+      letter-spacing: 1px;
+    }
+
+    .v-val {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--white);
+    }
+
+    /* VVPAT Electronic Print Window */
+    .vvpat-box {
+      background: #050505;
+      border: 2px solid #222222;
+      border-top: 3px solid var(--green);
+      padding: 14px;
+      position: relative;
+    }
+
+    .vvpat-window {
+      height: 150px;
+      background: #080808;
+      border: 1px solid #333333;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 0 25px rgba(0, 0, 0, 0.95);
+    }
+
+    .vvpat-slip {
+      width: 90%;
+      background: #FFFFFF;
+      color: #000000;
+      padding: 12px 14px;
+      border-radius: 2px;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.8);
+      text-align: center;
+      display: none;
+      animation: slip-slide-in 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      border: 1px dashed #999;
+    }
+
+    @keyframes slip-slide-in {
+      from {
+        transform: translateY(-120%);
+        opacity: 0;
+      }
+
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .slip-header {
+      font-size: 0.6rem;
+      font-weight: 800;
+      color: #555;
+      letter-spacing: 1px;
+    }
+
+    .slip-party {
+      font-size: 1.3rem;
+      font-weight: 900;
+      color: #000;
+      letter-spacing: 1px;
+      margin: 2px 0;
+    }
+
+    .slip-cand {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #222;
+    }
+
+    .slip-status {
+      font-size: 0.6rem;
+      color: #16A34A;
+      font-weight: 800;
+      margin-top: 4px;
+      border-top: 1px dashed #CCC;
+      padding-top: 4px;
+    }
+
+    .vvpat-placeholder {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.58rem;
+      color: var(--gray2);
+      letter-spacing: 1px;
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    /* Telemetry Stream Console */
+    .telemetry-console {
+      background: #050505;
+      border: 1px solid #1A1A1A;
+      padding: 10px;
+      height: 140px;
+      overflow-y: auto;
+      font-family: 'Orbitron', monospace;
+      font-size: 0.55rem;
+      color: var(--green);
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column-reverse;
+    }
+
+    .log-line {
+      margin-bottom: 3px;
+      opacity: 0.85;
+    }
+
+    .log-line.hl {
+      color: #FFFFFF;
+      font-weight: 700;
+      text-shadow: 0 0 8px var(--green);
+    }
+
+    /* ─── SUCCESS MODAL ──────────────────────────────────── */
+    .vote-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.88);
+      backdrop-filter: blur(16px);
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .vote-modal-overlay.active {
+      display: flex;
+    }
+
+    .vote-modal {
+      background: var(--card);
+      border: 2px solid var(--green);
+      padding: 36px;
+      max-width: 480px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 0 60px rgba(118, 185, 0, 0.4);
+      animation: modal-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes modal-pop {
+      from {
+        transform: scale(0.8);
+        opacity: 0;
+      }
+
+      to {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+
+    .modal-check-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: 3px solid var(--green);
+      background: rgba(118, 185, 0, 0.1);
+      margin: 0 auto 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 25px rgba(118, 185, 0, 0.5);
+    }
+
+    .modal-check-icon svg {
+      width: 32px;
+      height: 32px;
+      stroke: var(--green);
+      fill: none;
+      stroke-width: 3;
+    }
+
+    .modal-title {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: var(--white);
+      text-transform: uppercase;
+    }
+
+    .modal-party-name {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--green);
+      letter-spacing: 2px;
+      margin: 8px 0 16px;
+    }
+
+    .modal-desc {
+      font-size: 0.8rem;
+      color: var(--gray);
+      margin-bottom: 24px;
+      line-height: 1.5;
+    }
+
+    .btn-modal-action {
+      padding: 12px 28px;
+      background: var(--green);
+      color: var(--black);
+      border: none;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      transition: all 0.2s;
+    }
+
+    .btn-modal-action:hover {
+      background: var(--g-glow);
+      box-shadow: 0 0 20px rgba(118, 185, 0, 0.6);
+    }
+
+    @media (max-width: 900px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+
+      .ballot-row {
+        grid-template-columns: 36px 1fr 60px 30px 90px;
+        gap: 8px;
+        padding: 10px 8px;
+      }
+
+      nav {
+        padding: 12px 20px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <canvas id="bg-canvas"></canvas>
+  <div class="laser-h"></div>
+  <div class="laser-h"></div>
+
+  <!-- NAV -->
+  <nav>
+    <a class="nav-brand" href="/">
+      <div class="nav-logo">
+        <svg viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="22,2 40,12 40,32 22,42 4,32 4,12" fill="none" stroke="#76B900" stroke-width="1.5" />
+          <polygon points="22,8 36,15 36,29 22,36 8,29 8,15" fill="none" stroke="#76B900" stroke-width="0.5"
+            opacity="0.4" />
+          <text x="22" y="27" text-anchor="middle" font-family="Orbitron" font-size="11" font-weight="700"
+            fill="#76B900">SVS</text>
+        </svg>
+      </div>
+      <div>
+        <div class="nav-system">Smart Voter System</div>
+        <div class="nav-title-text">EVM Hardware Terminal & VVPAT</div>
+      </div>
+    </a>
+    <div class="nav-right">
+      <div class="mode-pill">
+        <div class="live-dot"></div>
+        <span id="hardware-link-status">BALLOT UNIT ARMED</span>
+      </div>
+      <a class="nav-link" href="/verify">Verify Station</a>
+      <a class="nav-link" href="/results">Live Results</a>
+    </div>
+  </nav>
+
+  <!-- MAIN -->
+  <main>
+
+    <!-- LEFT: EVM BALLOT CHANNELS -->
+    <div class="evm-unit">
+      <div class="evm-header">
+        <div>
+          <div class="evm-title">EVM Ballot Terminal · 8 Candidates</div>
+          <div class="evm-model">Official Ballot Unit — Parliamentary Election 2026</div>
+        </div>
+        <div class="evm-status-box">
+          <button class="sim-toggle-btn active" id="sim-btn" onclick="toggleSimMode()">
+            Test Vote
+          </button>
+        </div>
+      </div>
+
+      <!-- 8 PARTIES LIST -->
+      <div class="ballot-list">
+
+        <!-- 1. DMK -->
+        <div class="ballot-row" id="row-1">
+          <div class="cand-num">01</div>
+          <div class="cand-info">
+            <strong>DMK</strong>
+            <span>M. K. Stalin</span>
+            <div class="cand-party-full">Dravida Munnetra Kazhagam</div>
+          </div>
+          <div class="symbol-box">
+            <!-- Rising Sun SVG -->
+            <svg viewBox="0 0 40 30">
+              <circle cx="20" cy="20" r="10" stroke="#76B900" fill="none" />
+              <line x1="20" y1="5" x2="20" y2="8" />
+              <line x1="8" y1="9" x2="11" y2="12" />
+              <line x1="32" y1="9" x2="29" y2="12" />
+              <line x1="3" y1="20" x2="7" y2="20" />
+              <line x1="33" y1="20" x2="37" y2="20" />
+              <line x1="2" y1="26" x2="38" y2="26" stroke-width="2" />
+            </svg>
+          </div>
+          <div class="lamp-wrap">
+            <div class="evm-led" id="led-1"></div>
+          </div>
+          <button class="hw-btn-trigger" onclick="triggerVote(1)">
+            <span>VOTE</span>
+          </button>
+        </div>
+
+        <!-- 2. AIADMK -->
+        <div class="ballot-row" id="row-2">
+          <div class="cand-num">02</div>
+          <div class="cand-info">
+            <strong>AIADMK</strong>
+            <span>Edappadi K. Palaniswami</span>
+            <div class="cand-party-full">All India Anna DMK</div>
+          </div>
+          <div class="symbol-box">
+            <!-- Two Leaves SVG -->
+            <svg viewBox="0 0 40 30">
+              <path d="M12 26 Q12 10 20 6 Q28 10 28 26" />
+              <path d="M20 6 Q14 16 8 20 Q12 25 18 26" />
+              <path d="M20 6 Q26 16 32 20 Q28 25 22 26" />
+            </svg>
+          </div>
+          <div class="lamp-wrap">
+            <div class="evm-led" id="led-2"></div>
+          </div>
+          <button class="hw-btn-trigger" onclick="triggerVote(2)">
+            <span>VOTE</span>
+          </button>
+        </div>
+
+        <!-- 3. TVK -->
+        <div class="ballot-row" id="row-3">
+          <div class="cand-num">03</div>
+          <div class="cand-info">
+            <strong>TVK</strong>
+            <span>Thalapathy Vijay</span>
+            <div class="cand-party-full">Tamilaga Vettri Kazhagam</div>
+          </div>
+          <div class="symbol-box">
+            <!-- Whistle SVG -->
+            <svg viewBox="0 0 40 30">
+              <circle cx="15" cy="15" r="9" stroke="#76B900" stroke-width="1.8" />
+              <path d="M22 10 H34 V18 H22" stroke="#76B900" stroke-width="1.8" />
+              <line x1="28" y1="10" x2="28" y2="6" stroke="#76B900" stroke-width="1.8" />
+              <circle cx="15" cy="15" r="3" fill="#76B900" />
+            </svg>
+          </div>
+          <div class="lamp-wrap">
+            <div class="evm-led" id="led-3"></div>
+          </div>
+          <button class="hw-btn-trigger" onclick="triggerVote(3)">
+            <span>VOTE</span>
+          </button>
+        </div>
+
+        <!-- 4. BJP -->
+        <div class="ballot-row" id="row-4">
+          <div class="cand-num">04</div>
+          <div class="cand-info">
+            <strong>BJP</strong>
+            <span>K. Annamalai</span>
+            <div class="cand-party-full">Bharatiya Janata Party</div>
+          </div>
+          <div class="symbol-box">
+            <!-- Lotus SVG -->
+            <svg viewBox="0 0 40 30">
+              <path d="M20 6 C17 14 15 22 20 25 C25 22 23 14 20 6 Z" />
+              <path d="M16 14 C10 16 6 22 13 25 C16 23 18 19 16 14 Z" />
+              <path d="M24 14 C30 16 34 22 27 25 C24 23 22 19 24 14 Z" />
+              <line x1="8" y1="26" x2="32" y2="26" stroke-width="2" />
+            </svg>
+          </div>
+          <div class="lamp-wrap">
+            <div class="evm-led" id="led-4"></div>
+          </div>
+          <button class="hw-btn-trigger" onclick="triggerVote(4)">
+            <span>VOTE</span>
+          </button>
+        </div>
+
+        <!-- 5. INC -->
+        <div class="ballot-row" id="row-5">
+          <div class="cand-num">05</div>
+          <div class="cand-info">
+            <strong>INC</strong>
+            <span>K. Selvaperunthagai</span>
+            <div class="cand-party-full">Indian National Congress</div>
+          </div>
+          <div class="symbol-box">
+            <!-- Hand SVG -->
+            <svg viewBox="0 0 40 30">
+              <path d="M14 15 V8 A2 2 0 0 1 18 8 V14" />
+              <path d="M18 14 V5 A2 2 0 0 1 22 5 V14" />
+              <path d="M22 14 V7 A2 2 0 0 1 26 7 V16" />
+              <path d="M26 16 V10 A2 2 0 0 1 30 10 V19 C30 25 24 27 18 27 C12 27 10 23 10 19 L10 16 A2 2 0 0 1 14 16" />
+            </svg>
+          </div>
+          <div class="lamp-wrap">
+            <div class="evm-led" id="led-5"></div>
+          </div>
+          <button class="hw-btn-trigger" onclick="triggerVote(5)">
+            <span>VOTE</span>
+          </button>
+        </div>
+
+        <!-- 6. NTK -->
+        <div class="ballot-row" id="row-6">
+          <div class="cand-num">06</div>
+          <div class="cand-info">
+            <strong>NTK</strong>
+            <span>Seeman</span>
+            <div class="cand-party-full">Naam Tamilar Katchi</div>
+          </div>
+          <div class="symbol-box">
+            <!-- Ganna Kisan / Mic SVG -->
+            <svg viewBox="0 0 40 30">
+              <circle cx="20" cy="10" r="5" />
+              <path d="M15 15 H25 V22 H15 Z" />
+              <line x1="20" y1="22" x2="20" y2="28" />
+              <line x1="14" y1="28" x2="26" y2="28" stroke-width="2" />
+            </svg>
+          </div>
+          <div class="lamp-wrap">
+            <div class="evm-led" id="led-6"></div>
+          </div>
+          <button class="hw-btn-trigger" onclick="triggerVote(6)">
+            <span>VOTE</span>
+          </button>
+        </div>
+
+        <!-- 7. AAP -->
+        <div class="ballot-row" id="row-7">
+          <div class="cand-num">07</div>
+          <div class="cand-info">
+            <strong>AAP</strong>
+            <span>Arvind Kejriwal</span>
+            <div class="cand-party-full">Aam Aadmi Party</div>
+          </div>
+          <div class="symbol-box">
+            <!-- Broom SVG -->
+            <svg viewBox="0 0 40 30">
+              <line x1="8" y1="6" x2="22" y2="16" stroke-width="3" />
+              <path d="M20 15 L32 25 L36 21 L24 11 Z" fill="none" />
+              <line x1="24" y1="18" x2="33" y2="23" />
+              <line x1="22" y1="20" x2="30" y2="26" />
+            </svg>
+          </div>
+          <div class="lamp-wrap">
+            <div class="evm-led" id="led-7"></div>
+          </div>
+          <button class="hw-btn-trigger" onclick="triggerVote(7)">
+            <span>VOTE</span>
+          </button>
+        </div>
+
+        <!-- 8. NOTA -->
+        <div class="ballot-row" id="row-8">
+          <div class="cand-num">08</div>
+          <div class="cand-info">
+            <strong>NOTA</strong>
+            <span>None of the Above</span>
+            <div class="cand-party-full">Reject All Candidates</div>
+          </div>
+          <div class="symbol-box">
+            <svg viewBox="0 0 40 30">
+              <rect x="6" y="5" width="28" height="20" rx="2" />
+              <line x1="12" y1="10" x2="28" y2="20" stroke-width="2.5" stroke="#FF2A2A" />
+              <line x1="28" y1="10" x2="12" y2="20" stroke-width="2.5" stroke="#FF2A2A" />
+            </svg>
+          </div>
+          <div class="lamp-wrap">
+            <div class="evm-led" id="led-8"></div>
+          </div>
+          <button class="hw-btn-trigger" onclick="triggerVote(8)">
+            <span>VOTE</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- RIGHT: VVPAT & HARDWARE TELEMETRY LOG -->
+    <div class="side-panel">
+
+      <!-- VOTER AUTHENTICATION DETAILS -->
+      <div class="panel-card">
+        <div class="card-heading">
+          <span>// Authorized Voter</span>
+          <span style="color:var(--gray); font-size:0.5rem;" id="session-timer">⏱ 45s</span>
+        </div>
+        <div class="v-grid">
+          <div class="v-field">
+            <div class="v-lbl">Voter Name</div>
+            <div class="v-val" id="v-name">—</div>
+          </div>
+          <div class="v-field">
+            <div class="v-lbl">Card UID</div>
+            <div class="v-val" id="v-uid"
+              style="font-family:'Orbitron',monospace; font-size:0.82rem; color:var(--green);">—</div>
+          </div>
+          <div class="v-field">
+            <div class="v-lbl">Voter ID</div>
+            <div class="v-val" id="v-id" style="font-size:0.8rem;">—</div>
+          </div>
+          <div class="v-field">
+            <div class="v-lbl">EVM Status</div>
+            <div class="v-val" id="v-status" style="font-size:0.75rem; color:var(--green);">ARMED / WAITING</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VVPAT VERIFICATION DISPLAY -->
+      <div class="vvpat-box">
+        <div class="card-heading" style="border:none; margin-bottom:8px; padding-bottom:0;">
+          <span>// Electronic VVPAT Display</span>
+          <span style="color:var(--gray); font-size:0.52rem;">AUDIT UNIT</span>
+        </div>
+        <div class="vvpat-window">
+          <div class="vvpat-placeholder" id="vvpat-placeholder">
+            [ Awaiting Ballot Selection ]<br />
+            <span style="font-size:0.5rem; color:var(--gray);">Slip prints automatically upon vote submission</span>
+          </div>
+          <div class="vvpat-slip" id="vvpat-slip">
+            <div class="slip-header" id="slip-header">PARLIAMENTARY ELECTION 2026</div>
+            <div class="slip-party" id="slip-party">TVK</div>
+            <div class="slip-cand" id="slip-cand">Thalapathy Vijay</div>
+            <div class="slip-status">✔ VOTE ENCRYPTED & SAVED IN DB</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ELECTION AUDIT STREAM CONSOLE -->
+      <div class="panel-card" style="padding:14px;">
+        <div class="card-heading">
+          <span>// Official Security Audit Log</span>
+          <span style="font-size:0.5rem; color:var(--green);">ACTIVE</span>
+        </div>
+        <div class="telemetry-console" id="telemetry-console">
+          <div class="log-line hl">> Ballot Terminal Ready. Awaiting voter input...</div>
+          <div class="log-line">> Biometric verification session confirmed.</div>
+          <div class="log-line">> Electronic ballot matrix initialized.</div>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- CONFIRMATION MODAL -->
+  <div class="vote-modal-overlay" id="vote-modal">
+    <div class="vote-modal">
+      <div class="modal-check-icon">
+        <svg viewBox="0 0 24 24">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      </div>
+      <div class="modal-title">Vote Recorded!</div>
+      <div class="modal-party-name" id="modal-party">—</div>
+      <p class="modal-desc">
+        Your vote has been cryptographically committed to the SQLite database and the EVM terminal has been locked.
+      </p>
+      <a class="btn-modal-action" href="/results">View Live Election Results →</a>
+    </div>
+  </div>
+
+  <script>
+    /* ─── WEB AUDIO API BUZZER (AUTHENTIC EVM BEEP) ────────── */
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playEVMBuzzer() {
+      try {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(820, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 1.8);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 1.8);
+      } catch (e) { }
+    }
+
+    /* ─── TELEMETRY LOG ──────────────────────────────────── */
+    function addLog(msg, isHighlight = false) {
+      const consoleEl = document.getElementById('telemetry-console');
+      const line = document.createElement('div');
+      line.className = isHighlight ? 'log-line hl' : 'log-line';
+      const time = new Date().toLocaleTimeString('en-IN', { hour12: false });
+      line.textContent = `[${time}] ${msg}`;
+      consoleEl.prepend(line);
+    }
+
+    /* ─── CANVAS CIRCUIT BACKGROUND ──────────────────────── */
+    (function () {
+      const canvas = document.getElementById('bg-canvas');
+      const ctx = canvas.getContext('2d');
+      let W, H, nodes = [], traces = [];
+
+      function resize() {
+        W = canvas.width = window.innerWidth;
+        H = canvas.height = window.innerHeight;
+        buildCircuit();
+      }
+
+      function buildCircuit() {
+        nodes = []; traces = [];
+        const COLS = 16, ROWS = 10;
+        for (let c = 0; c <= COLS; c++) {
+          for (let r = 0; r <= ROWS; r++) {
+            if (Math.random() < 0.45) {
+              nodes.push({
+                x: (c / COLS) * W,
+                y: (r / ROWS) * H,
+                pulse: Math.random() * Math.PI * 2,
+                size: Math.random() > 0.8 ? 2 : 1
+              });
+            }
+          }
+        }
+        const cellW = W / COLS, cellH = H / ROWS;
+        nodes.forEach((n, i) => {
+          nodes.forEach((m, j) => {
+            if (i >= j) return;
+            const dx = Math.abs(n.x - m.x), dy = Math.abs(n.y - m.y);
+            if ((dx < cellW * 1.5 && dy < 3) || (dy < cellH * 1.5 && dx < 3)) {
+              traces.push({ a: n, b: m, alpha: Math.random() * 0.08 + 0.02 });
+            }
+          });
+        });
+      }
+
+      resize();
+      window.addEventListener('resize', resize);
+
+      function draw() {
+        ctx.clearRect(0, 0, W, H);
+        traces.forEach(t => {
+          ctx.beginPath();
+          ctx.moveTo(t.a.x, t.a.y);
+          ctx.lineTo(t.b.x, t.b.y);
+          ctx.strokeStyle = `rgba(118,185,0,${t.alpha})`;
+          ctx.lineWidth = 0.5;
+          ctx.stroke();
+        });
+        nodes.forEach(n => {
+          n.pulse += 0.02;
+          const a = 0.15 + Math.sin(n.pulse) * 0.1;
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.size, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(118,185,0,${a})`;
+          ctx.fill();
+        });
+        requestAnimationFrame(draw);
+      }
+      draw();
+    })();
+
+    /* ─── VOTER & HARDWARE STATE POLLER ───────────────────── */
+    let currentVoterUID = new URLSearchParams(window.location.search).get('uid') || '';
+    let isVoted = false;
+    let timerSec = 45;
+
+    setInterval(() => {
+      if (!isVoted && timerSec > 0) {
+        timerSec--;
+        document.getElementById('session-timer').textContent = `⏱ ${timerSec}s`;
+      }
+    }, 1000);
+
+    async function loadVoterInfo() {
+      try {
+        const res = await fetch('/api/get_state');
+        const data = await res.json();
+
+        if (data.voter) {
+          currentVoterUID = data.uid || currentVoterUID;
+          document.getElementById('v-name').textContent = data.voter.name;
+          document.getElementById('v-uid').textContent = currentVoterUID || '—';
+          document.getElementById('v-id').textContent = data.voter.voter_id;
+
+          if (data.voter.vote_status === 1) {
+            document.getElementById('v-status').textContent = "VOTE CAST (TERMINAL LOCKED)";
+            document.getElementById('v-status').style.color = "var(--evm-red)";
+            isVoted = true;
+          }
+        } else if (currentVoterUID) {
+          const vres = await fetch('/api/voters');
+          const vlist = await vres.json();
+          const v = vlist.find(x => x.uid === currentVoterUID);
+          if (v) {
+            document.getElementById('v-name').textContent = v.name;
+            document.getElementById('v-uid').textContent = currentVoterUID;
+            document.getElementById('v-id').textContent = v.voter_id;
+            if (v.vote_status === 1) {
+              document.getElementById('v-status').textContent = "VOTE CAST (TERMINAL LOCKED)";
+              document.getElementById('v-status').style.color = "var(--evm-red)";
+              isVoted = true;
+            }
+          }
+        } else {
+          document.getElementById('v-name').textContent = "Irfan";
+          document.getElementById('v-uid').textContent = "21AB6761";
+          document.getElementById('v-id').textContent = "TN/27/0000001";
+          currentVoterUID = "21AB6761";
+        }
+      } catch (e) { }
+    }
+    loadVoterInfo();
+
+    /* ─── LIVE STATE POLLING (LISTENS TO PHYSICAL HARDWARE BUTTONS) ─ */
+    async function pollEVMState() {
+      if (isVoted) return;
+      try {
+        const res = await fetch('/api/get_state');
+        const data = await res.json();
+
+        if (data.stage === 'vote_success' && !isVoted) {
+          // Hardware button was pressed on ESP32!
+          handleSuccessfulVote(data.last_voted_party || 'PARTY', 'Candidate');
+        }
+      } catch (e) { }
+    }
+    setInterval(pollEVMState, 1000);
+
+    /* ─── BALLOT VOTE TRIGGER ────────────────────────────── */
+    async function triggerVote(partyId) {
+      if (isVoted) {
+        alert("This voter has already cast their ballot!");
+        return;
+      }
+
+      addLog(`[BALLOT] Candidate Selection recorded for Channel #${partyId}...`, true);
+
+      // Light up LED and Row
+      for (let i = 1; i <= 8; i++) {
+        document.getElementById(`led-${i}`).classList.remove('lit');
+        document.getElementById(`row-${i}`).classList.remove('hardware-active');
+      }
+      document.getElementById(`led-${partyId}`).classList.add('lit');
+      document.getElementById(`row-${partyId}`).classList.add('hardware-active');
+
+      playEVMBuzzer();
+
+      try {
+        const res = await fetch(`/api/vote_candidate?uid=${encodeURIComponent(currentVoterUID)}&party_id=${partyId}`, {
+          method: 'POST'
+        });
+        const result = await res.json();
+
+        if (result.success) {
+          handleSuccessfulVote(result.party_name, result.candidate_name, partyId);
+        } else {
+          addLog(`[REJECTED] ${result.message}`);
+          alert(result.message);
+        }
+      } catch (err) {
+        addLog(`[ERROR] Connection issue: ${err}`);
+      }
+    }
+
+    function handleSuccessfulVote(partyName, candName, partyId = '') {
+      isVoted = true;
+      addLog(`[SECURE RECORD] Vote encrypted for ${partyName} (Voter: ${currentVoterUID})`, true);
+      addLog(`[SESSION CLOSED] Terminal locked. VVPAT verification displayed.`);
+
+      document.getElementById('v-status').textContent = "VOTE CAST (LOCKED)";
+      document.getElementById('v-status').style.color = "var(--evm-red)";
+
+      // Print VVPAT Slip
+      document.getElementById('vvpat-placeholder').style.display = 'none';
+      const slip = document.getElementById('vvpat-slip');
+      document.getElementById('slip-party').textContent = partyName;
+      document.getElementById('slip-cand').textContent = candName;
+      slip.style.display = 'block';
+
+      setTimeout(() => {
+        document.getElementById('modal-party').textContent = `${partyName} — ${candName}`;
+        document.getElementById('vote-modal').classList.add('active');
+      }, 2000);
+    }
+
+    function toggleSimMode() {
+      const btn = document.getElementById('sim-btn');
+      const isSim = btn.classList.toggle('active');
+      document.getElementById('hardware-link-status').textContent = isSim ? "BALLOT UNIT ARMED (SIM)" : "BALLOT UNIT ARMED";
+      addLog(isSim ? "Test Mode active." : "Live Ballot armed.");
+    }
+  </script>
+</body>
+
+</html>
